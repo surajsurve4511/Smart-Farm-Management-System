@@ -15,3 +15,7 @@ Smart Farm OS is a Next.js 16 application with a Supabase PostgreSQL database an
 See [Vercel and Supabase deployment](docs/VERCEL_SUPABASE_DEPLOYMENT.md) for the Vercel project settings, Supabase connection setup, migrations, and environment variables.
 
 The app uses its own server-side sign-in and session cookies. It does not require Supabase Auth or a Supabase service-role key. Never expose `DATABASE_URL`, `AUTH_SECRET`, or `GEMINI_API_KEY` with a `NEXT_PUBLIC_` prefix.
+
+## License
+
+This project is proprietary and available only for evaluation of this submission. See [LICENSE](LICENSE). Commercial, production, and other reuse require prior written permission.
