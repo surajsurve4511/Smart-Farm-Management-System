@@ -1,16 +1,15 @@
 import pg from 'pg'
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath } from 'url'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import dotenv from 'dotenv'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
-
-// Load environment variables from .env.local
 dotenv.config({ path: path.resolve(__dirname, '../.env.local') })
 
 const {
+  DATABASE_URL,
   PGHOST = 'localhost',
   PGPORT = 5432,
   PGUSER = 'postgres',
@@ -18,7 +17,7 @@ const {
   PGDATABASE = 'smart_farm_db',
 } = process.env
 
-const clientConfig = {
+const localClientConfig = {
   host: PGHOST,
   port: Number(PGPORT),
   user: PGUSER,
@@ -26,82 +25,54 @@ const clientConfig = {
 }
 
 async function setup() {
-  console.log(`🔌 Connecting to local PostgreSQL at ${PGHOST}:${PGPORT} as user '${PGUSER}'...`)
+  const targetClient = DATABASE_URL
+    ? new pg.Client({ connectionString: DATABASE_URL })
+    : await createLocalTargetClient()
+  await applyBaseSchema(targetClient, DATABASE_URL ? 'DATABASE_URL target' : PGDATABASE)
+}
 
-  // Step 1: Connect to default postgres DB to check/create target database
-  const defaultClient = new pg.Client({
-    ...clientConfig,
-    database: 'postgres',
-  })
-
+async function createLocalTargetClient() {
+  console.log(`Connecting to local PostgreSQL at ${PGHOST}:${PGPORT} as ${PGUSER}...`)
+  const admin = new pg.Client({ ...localClientConfig, database: 'postgres' })
   try {
-    await defaultClient.connect()
-    console.log('✅ Connected to PostgreSQL server successfully!')
-  } catch (err) {
-    console.error('❌ Failed to connect to PostgreSQL server:')
-    console.error(err.message)
-    console.error('\n👉 Please make sure PostgreSQL is running and you have set your password in .env.local (PGPASSWORD).')
-    process.exit(1)
-  }
-
-  try {
-    // Check if target database exists
-    const checkDb = await defaultClient.query(
-      "SELECT 1 FROM pg_database WHERE datname = $1",
-      [PGDATABASE]
-    )
-
-    if (checkDb.rowCount === 0) {
-      console.log(`🔨 Creating database "${PGDATABASE}"...`)
-      await defaultClient.query(`CREATE DATABASE "${PGDATABASE}"`)
-      console.log(`✅ Database "${PGDATABASE}" created.`)
-    } else {
-      console.log(`ℹ️  Database "${PGDATABASE}" already exists.`)
+    await admin.connect()
+    const result = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [PGDATABASE])
+    if (result.rowCount === 0) {
+      const safeName = PGDATABASE.replaceAll('"', '""')
+      await admin.query(`CREATE DATABASE "${safeName}"`)
+      console.log(`Created local database ${PGDATABASE}.`)
     }
-  } catch (err) {
-    console.error(`❌ Error verifying/creating database "${PGDATABASE}":`, err.message)
-    await defaultClient.end()
-    process.exit(1)
+  } catch (error) {
+    console.error('Could not prepare the local PostgreSQL database.', getErrorMessage(error))
+    throw error
   } finally {
-    await defaultClient.end()
+    await admin.end()
   }
+  return new pg.Client({ ...localClientConfig, database: PGDATABASE })
+}
 
-  // Step 2: Connect to the target database and execute local_schema.sql
-  console.log(`🔌 Connecting to database "${PGDATABASE}" to run schema migrations...`)
-  const targetClient = new pg.Client({
-    ...clientConfig,
-    database: PGDATABASE,
-  })
-
+async function applyBaseSchema(client, targetLabel) {
   try {
-    await targetClient.connect()
-    console.log('✅ Connected to target database!')
-
-    const schemaPath = path.resolve(__dirname, '../local_schema.sql')
-    const schemaSql = fs.readFileSync(schemaPath, 'utf-8')
-
-    console.log('📜 Executing local_schema.sql (enabling pgvector, tables, vector functions)...')
-    await targetClient.query(schemaSql)
-    await targetClient.query(fs.readFileSync(path.resolve(__dirname, 'migrations/001-local-embeddings.sql'), 'utf-8'))
-    console.log('✅ Database schema and seed data applied successfully!')
-
-    // Test pgvector extension
-    const vectorCheck = await targetClient.query(
-      "SELECT extname, extversion FROM pg_extension WHERE extname = 'vector'"
-    )
-    if (vectorCheck.rowCount > 0) {
-      console.log(`🚀 pgvector extension verified! (version: ${vectorCheck.rows[0].extversion})`)
-    } else {
-      console.warn('⚠️  pgvector extension was not detected.')
-    }
-
-    console.log('\n🎉 Local database setup completed successfully!')
-  } catch (err) {
-    console.error('❌ Error executing schema:', err.message)
-    process.exit(1)
+    await client.connect()
+    console.log(`Applying the base schema to ${targetLabel}...`)
+    const schemaSql = fs.readFileSync(path.resolve(__dirname, '../local_schema.sql'), 'utf8')
+    const vectorSql = fs.readFileSync(path.resolve(__dirname, 'migrations/001-local-embeddings.sql'), 'utf8')
+    await client.query(schemaSql)
+    await client.query(vectorSql)
+    const extension = await client.query("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
+    if (extension.rowCount === 0) throw new Error('pgvector is not enabled on the target database')
+    console.log(`Base schema and pgvector ${extension.rows[0].extversion} are ready.`)
+    console.log('Run npm run db:migrate next to apply feature and security migrations.')
   } finally {
-    await targetClient.end()
+    await client.end()
   }
 }
 
-setup()
+function getErrorMessage(error) {
+  return error instanceof Error ? error.message : 'Unknown database setup error'
+}
+
+setup().catch(error => {
+  console.error('Database setup failed.', getErrorMessage(error))
+  process.exitCode = 1
+})

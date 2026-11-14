@@ -49,14 +49,25 @@ const nodeEnv = process.env.NODE_ENV || 'development'
 console.log(`ℹ️  NODE_ENV: ${nodeEnv}`)
 
 // 4. AI & Embeddings Service Check
+const configuredEmbeddingProvider = process.env.EMBEDDING_PROVIDER?.trim().toLowerCase()
+const embeddingProvider = configuredEmbeddingProvider || (process.env.VERCEL === '1' ? 'gemini' : 'ollama')
+if (!['gemini', 'ollama'].includes(embeddingProvider)) {
+  console.error('❌ Critical: EMBEDDING_PROVIDER must be "gemini" or "ollama".')
+  hasErrors = true
+}
+
 if (process.env.GEMINI_API_KEY) {
   console.log('✅ Google Gemini API key configured')
 } else {
-  warnings.push('ℹ️  GEMINI_API_KEY is not set. System will fall back to local Ollama pgvector embeddings.')
+  warnings.push('ℹ️  GEMINI_API_KEY is not set. Gemini chat, analysis, image descriptions, and embeddings are unavailable.')
 }
 
-const ollamaHost = process.env.OLLAMA_HOST || 'http://localhost:11434'
-console.log(`ℹ️  Local Vector/Embedding Engine Host: ${ollamaHost}`)
+if (embeddingProvider === 'ollama') {
+  const ollamaHost = process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434'
+  console.log(`ℹ️  Local embedding provider: Ollama (${ollamaHost})`)
+} else {
+  console.log('ℹ️  Embedding provider: Gemini')
+}
 
 // Print warnings
 if (warnings.length > 0) {

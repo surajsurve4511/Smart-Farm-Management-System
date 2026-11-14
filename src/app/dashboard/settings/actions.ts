@@ -1,6 +1,6 @@
 'use server'
 
-import { embedText, EMBEDDING_MODEL } from '@/lib/embeddings'
+import { embedText, EMBEDDING_MODEL, EMBEDDING_PROVIDER } from '@/lib/embeddings'
 import { query } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
@@ -67,36 +67,38 @@ export async function updateProfile(formData: {
 export async function getApiStatus() {
   if (!(await getCurrentUser())) throw new Error('Not authenticated')
   const results: { name: string; status: 'connected' | 'error'; latencyMs: number }[] = []
+  const databaseLabel = process.env.VERCEL === '1' ? 'Supabase PostgreSQL' : 'PostgreSQL'
+  const vectorLabel = process.env.VERCEL === '1' ? 'Supabase pgvector' : 'pgvector'
 
-  // Check Local PostgreSQL
+  // Check the configured PostgreSQL database.
   const dbStart = Date.now()
   try {
     await query('SELECT 1')
-    results.push({ name: 'Local PostgreSQL 18', status: 'connected', latencyMs: Date.now() - dbStart })
+    results.push({ name: databaseLabel, status: 'connected', latencyMs: Date.now() - dbStart })
   } catch {
-    results.push({ name: 'Local PostgreSQL 18', status: 'error', latencyMs: Date.now() - dbStart })
+    results.push({ name: databaseLabel, status: 'error', latencyMs: Date.now() - dbStart })
   }
 
-  // Check Local pgvector
+  // Check pgvector in the configured database.
   const vecStart = Date.now()
   try {
     const vecRes = await query("SELECT extname FROM pg_extension WHERE extname = 'vector'")
     const hasVector = vecRes.rows.length > 0
     results.push({
-      name: 'Local pgvector Engine',
+      name: vectorLabel,
       status: hasVector ? 'connected' : 'error',
       latencyMs: Date.now() - vecStart,
     })
   } catch {
-    results.push({ name: 'Local pgvector Engine', status: 'error', latencyMs: Date.now() - vecStart })
+    results.push({ name: vectorLabel, status: 'error', latencyMs: Date.now() - vecStart })
   }
 
   const localStart = Date.now()
   try {
     await embedText('Farm system health check', 'query')
-    results.push({ name: `Ollama · ${EMBEDDING_MODEL}`, status: 'connected', latencyMs: Date.now() - localStart })
+    results.push({ name: `${EMBEDDING_PROVIDER === 'gemini' ? 'Gemini Embeddings' : 'Local Ollama'} · ${EMBEDDING_MODEL}`, status: 'connected', latencyMs: Date.now() - localStart })
   } catch {
-    results.push({ name: `Ollama · ${EMBEDDING_MODEL}`, status: 'error', latencyMs: Date.now() - localStart })
+    results.push({ name: `${EMBEDDING_PROVIDER === 'gemini' ? 'Gemini Embeddings' : 'Local Ollama'} · ${EMBEDDING_MODEL}`, status: 'error', latencyMs: Date.now() - localStart })
   }
 
   // Check Gemini

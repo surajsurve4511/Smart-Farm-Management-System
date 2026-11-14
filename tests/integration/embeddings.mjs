@@ -2,10 +2,12 @@
 import dotenv from 'dotenv'
 import pg from 'pg'
 import assert from 'node:assert/strict'
+import { register } from 'node:module'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { embedText, EMBEDDING_MODEL_ID } from '../../src/lib/embeddings.ts'
 dotenv.config({ path: '.env.local', quiet: true })
+register(new URL('../mocks/server-only-loader.mjs', import.meta.url), import.meta.url)
+const { embedText, EMBEDDING_MODEL_ID } = await import('../../src/lib/embeddings.ts')
 const host = process.env.PGHOST || 'localhost'
 if (!['localhost', '127.0.0.1', '::1'].includes(host)) throw new Error('Local database required')
 const config = { host, port: Number(process.env.PGPORT || 5432), user: process.env.PGUSER || 'postgres', password: process.env.PGPASSWORD || '' }

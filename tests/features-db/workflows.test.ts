@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ user: vi.fn(), embed: vi.fn(), analysis: vi.fn(), specialist: vi.fn(), yield: vi.fn(), generate: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ getCurrentUser: mocks.user }))
-vi.mock('@/lib/embeddings', () => ({ embedText: mocks.embed, embedTextWithFallback: mocks.embed, EMBEDDING_DIMENSIONS: 768, EMBEDDING_MODEL: 'test', EMBEDDING_MODEL_ID: 'test-vector-v1' }))
+vi.mock('@/lib/embeddings', () => ({ embedText: mocks.embed, embedTextWithFallback: mocks.embed, EMBEDDING_DIMENSIONS: 768, EMBEDDING_PROVIDER: 'ollama', EMBEDDING_MODEL: 'test', EMBEDDING_MODEL_ID: 'test-vector-v1' }))
 vi.mock('@/lib/gemini', () => ({ analyzeImageWithAI: vi.fn(), generateDailyLogAnalysis: mocks.analysis, consultCropSpecialist: mocks.specialist, generateYieldPrediction: mocks.yield }))
 vi.mock('@google/genai', () => ({ GoogleGenAI: class { models = { generateContent: mocks.generate } } }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -119,7 +119,7 @@ describe('Profile and dashboard', () => {
   })
   it('reports local embedding failure explicitly', async () => {
     mocks.embed.mockRejectedValue(new Error('Ollama offline'))
-    expect(await settings.getApiStatus()).toContainEqual(expect.objectContaining({ name: 'Ollama · test', status: 'error' }))
+    expect(await settings.getApiStatus()).toContainEqual(expect.objectContaining({ name: 'Local Ollama · test', status: 'error' }))
   })
 })
 
@@ -170,6 +170,24 @@ describe('Journal and AI workflows (mocked provider)', () => {
     const [prediction] = await getYieldPredictions()
     expect(prediction).toMatchObject({ total_yield: 24, predicted_yield_per_acre: 12, confidence: 'high', log_count: 1 })
     expect(mocks.yield.mock.calls[0][0].historicalLogs).toContain(logInput.notes)
+  })
+  it('normalizes structured yield responses before returning them to the UI', async () => {
+    await makePlot()
+    mocks.yield.mockResolvedValue(JSON.stringify({
+      predicted_yield_per_acre: 12,
+      total_yield: 24,
+      confidence: { level: 'high', notes: 'Strong history' },
+      factors: [{ factor: 'Moisture', description: 'Adequate' }],
+      revenue_range: { min_inr: 80000, max_inr: 120000, notes: 'Current prices' },
+      comparison: { average_indian_yield_per_acre: 18, notes: 'Regional estimate' },
+    }))
+    const [prediction] = await getYieldPredictions()
+    expect(prediction).toMatchObject({
+      confidence: 'high',
+      factors: ['Moisture: Adequate'],
+      revenue_range: '₹80,000 – ₹1,20,000 · Current prices',
+      comparison: 'Indian average: 18 qtl/acre · Regional estimate',
+    })
   })
   it('does not call AI when the user has no plots', async () => {
     expect(await getYieldPredictions()).toEqual([]); expect(mocks.yield).not.toHaveBeenCalled()

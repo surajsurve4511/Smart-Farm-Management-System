@@ -127,7 +127,7 @@ export default function DailyLogPage() {
       setStoredImages(saved?.images || [])
       setDone(true)
     } catch (err: unknown) {
-      setAnalysis('The observation may be saved, but processing did not finish. Check Ollama and the Gemini key, then review the pipeline events.')
+      setAnalysis('The observation may be saved, but processing did not finish. Check the configured AI provider, then review the pipeline events.')
       if (err instanceof Error) setPipelineEvents(events => [...events, { id: Date.now(), stage: 'pipeline', status: 'failed', message: err.message, model: null, created_at: new Date().toISOString() }])
       if (activeLogId) {
         try {
@@ -382,7 +382,7 @@ export default function DailyLogPage() {
                     <div onClick={() => fileRef.current?.click()} className="border-2 border-dashed border-white/[0.1] hover:border-emerald-500/30 rounded-2xl p-12 text-center cursor-pointer transition-all">
                       <Upload className="w-12 h-12 text-slate-500 mx-auto mb-4" />
                       <p className="text-slate-300 font-medium">Drop crop images here or click to browse</p>
-                      <p className="text-xs text-slate-500 mt-2">Max 5 images • JPG, PNG, WebP • 2 MB each</p>
+                      <p className="text-xs text-slate-500 mt-2">Max 5 images • JPG, PNG, WebP • 2 MB each, 2.5 MB total</p>
                       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={e => { const files = Array.from(e.target.files || []).slice(0, 5); setImages(files) }} />
                     </div>
                     {images.length > 0 && (
@@ -411,7 +411,7 @@ export default function DailyLogPage() {
                       <div className="flex flex-col items-center justify-center py-16 gap-4">
                         <Loader2 className="w-12 h-12 text-emerald-400 animate-spin" />
                         <p className="text-white font-semibold text-lg">Processing field log</p>
-                        <p className="text-slate-500 text-sm">Gemini vision → farm analysis → local embeddings → PostgreSQL</p>
+                        <p className="text-slate-500 text-sm">Gemini vision → farm analysis → vector embeddings → PostgreSQL</p>
                         <ol aria-live="polite" className="w-full max-w-2xl space-y-2 mt-3 text-left">
                           {pipelineEvents.map(event => <li key={event.id} className="rounded-xl border border-white/[0.08] bg-black/20 px-4 py-3 text-sm">
                             <span className={event.status === 'failed' ? 'text-red-400' : event.status === 'complete' ? 'text-emerald-400' : 'text-amber-300'}>{event.stage}</span>

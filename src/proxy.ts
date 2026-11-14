@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { AUTH_COOKIE_NAME, verifySessionToken } from '@/lib/session'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value
   const user = token ? await verifySessionToken(token) : null
   const pathname = request.nextUrl.pathname

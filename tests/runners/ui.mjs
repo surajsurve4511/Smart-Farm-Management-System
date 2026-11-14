@@ -14,7 +14,8 @@ if (!env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH && existsSync('/usr/bin/google-chro
 const database = await createTestDatabase('farm_browser_test')
 try {
   await initializeTestDatabase(database, true)
-  Object.assign(env, { PGDATABASE: database.name, FARM_E2E_DATABASE: database.name, AUTH_SECRET: randomBytes(32).toString('hex'), GEMINI_API_KEY: process.env.RUN_GEMINI_UI === '1' ? process.env.GEMINI_API_KEY || '' : '', MARKET_PRICE_API_KEY: '', WEATHER_API_KEY: '', FARM_TEST_PORT: '3101' })
+  // The app prefers DATABASE_URL over PGDATABASE, so clear it to keep this run isolated.
+  Object.assign(env, { DATABASE_URL: '', PGDATABASE: database.name, FARM_E2E_DATABASE: database.name, AUTH_SECRET: randomBytes(32).toString('hex'), GEMINI_API_KEY: process.env.RUN_GEMINI_UI === '1' ? process.env.GEMINI_API_KEY || '' : '', MARKET_PRICE_API_KEY: '', WEATHER_API_KEY: '', FARM_TEST_PORT: '3101' })
   process.exitCode = await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [
       'node_modules/@playwright/test/cli.js', 'test',

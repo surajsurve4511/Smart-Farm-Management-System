@@ -1,5 +1,6 @@
 import pg, { type QueryResult, type QueryResultRow } from 'pg'
 import type { Pool as PgPool } from 'pg'
+import 'server-only'
 
 const PoolConstructor = pg.Pool || (pg as unknown as { default?: { Pool: typeof pg.Pool } }).default?.Pool
 
@@ -13,15 +14,20 @@ function getPool(): PgPool {
     return global.__pgPool
   }
 
+  const connectionString = process.env.DATABASE_URL?.trim()
   const pool = new PoolConstructor({
-    host: process.env.PGHOST || 'localhost',
-    port: Number(process.env.PGPORT || 5432),
-    user: process.env.PGUSER || 'postgres',
-    password: process.env.PGPASSWORD || '',
-    database: process.env.PGDATABASE || 'smart_farm_db',
-    max: 20,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    ...(connectionString
+      ? { connectionString }
+      : {
+          host: process.env.PGHOST || 'localhost',
+          port: Number(process.env.PGPORT || 5432),
+          user: process.env.PGUSER || 'postgres',
+          password: process.env.PGPASSWORD || '',
+          database: process.env.PGDATABASE || 'smart_farm_db',
+        }),
+    max: getPoolMax(),
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
   })
 
   pool.on('error', (err: Error) => {
@@ -32,6 +38,12 @@ function getPool(): PgPool {
   global.__pgPool = pool
 
   return pool
+}
+
+function getPoolMax(): number {
+  const fallback = process.env.VERCEL === '1' ? 3 : 20
+  const configured = Number(process.env.PG_POOL_MAX)
+  return Number.isInteger(configured) && configured > 0 ? Math.min(configured, 20) : fallback
 }
 
 export const pool = getPool()

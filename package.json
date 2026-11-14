@@ -2,9 +2,12 @@
   "name": "smart-farm-management-system",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "db:setup": "node scripts/setup-db.mjs",
@@ -20,6 +23,8 @@
     "test": "npm run test:security",
     "test:all": "node tests/runners/all.mjs",
     "test:ui:headed": "node tests/runners/ui.mjs --headed",
+    "test:ui:journey": "node tests/runners/ui.mjs tests/ui/continuous-journey.spec.ts",
+    "test:ui:journey:headed": "node tests/runners/ui.mjs --headed tests/ui/continuous-journey.spec.ts",
     "test:ui:debug": "node tests/runners/ui.mjs --debug",
     "test:features": "node tests/runners/features-db.mjs",
     "test:acceptance": "node tests/runners/features-db.mjs --acceptance",

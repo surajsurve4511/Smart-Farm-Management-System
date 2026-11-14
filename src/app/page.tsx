@@ -475,9 +475,9 @@ export default function LandingPage() {
               <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center font-bold">
                 <Sparkles size={22} />
               </div>
-              <h3 className="text-lg font-bold text-white">Ollama 768d Local pgvector RAG</h3>
+              <h3 className="text-lg font-bold text-white">768d Farm Log RAG with pgvector</h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Hyper-localized farm intelligence using on-premise 768-dimensional vector embeddings with strict prompt injection boundary sanitization.
+                Farm-history search uses 768-dimensional embeddings and pgvector semantic retrieval with strict prompt injection boundary sanitization.
               </p>
             </div>
 

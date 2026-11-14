@@ -3,7 +3,7 @@ import { beforeAll,beforeEach,afterAll,expect,it,vi } from 'vitest'
 const mocks=vi.hoisted(()=>({user:vi.fn(),analysis:vi.fn(),embed:vi.fn()}))
 vi.mock('@/lib/auth',()=>({getCurrentUser:mocks.user}))
 vi.mock('@/lib/gemini',()=>({generateDailyLogAnalysis:mocks.analysis}))
-vi.mock('@/lib/embeddings',()=>({embedText:mocks.embed,embedTextWithFallback:mocks.embed,EMBEDDING_DIMENSIONS:768,EMBEDDING_MODEL:'test',EMBEDDING_MODEL_ID:'test-v1'}))
+vi.mock('@/lib/embeddings',()=>({embedText:mocks.embed,embedTextWithFallback:mocks.embed,EMBEDDING_DIMENSIONS:768,EMBEDDING_PROVIDER:'ollama',EMBEDDING_MODEL:'test',EMBEDDING_MODEL_ID:'test-v1'}))
 vi.mock('next/cache',()=>({revalidatePath:vi.fn()}))
 import { pool,query } from '../../src/lib/db'
 import { submitDailyLog,getDailyLogs } from '../../src/app/dashboard/daily-log/actions'
@@ -20,9 +20,13 @@ beforeEach(async()=>{
 })
 afterAll(async()=>{await pool.end()})
 it('READY-JOURNAL: observations persist even if the AI provider is offline',async()=>{
+  vi.stubEnv('VERCEL','1')
   mocks.analysis.mockRejectedValue(new Error('Provider unavailable'))
-  try {await submitDailyLog({plotId:null,plotName:'General farm',crop:null,cropStage:null,moisture:50,weather:'clear',temperature:25,humidity:50,rainfall:0,pestObserved:false,diseaseObserved:false,activities:[],notes:'Must survive an AI outage'})}catch{/* A surfaced analysis failure must not discard the observation. */}
-  expect((await getDailyLogs()).map(log=>log.notes)).toContain('Must survive an AI outage')
+  try {
+    const result=await submitDailyLog({plotId:null,plotName:'General farm',crop:null,cropStage:null,moisture:50,weather:'clear',temperature:25,humidity:50,rainfall:0,pestObserved:false,diseaseObserved:false,activities:[],notes:'Must survive an AI outage'})
+    expect(result).toMatchObject({success:true,analysisStatus:'unavailable',searchReady:false})
+    expect((await getDailyLogs()).map(log=>log.notes)).toContain('Must survive an AI outage')
+  } finally { vi.unstubAllEnvs() }
 })
 it('READY-INVENTORY: negative quantities are rejected before persistence',async()=>{
   await expect(addItem({item_type:'seed',item_name:'Invalid stock',quantity:-5,unit:'kg',purchase_price:10,storage_location:null,expiry_date:null})).rejects.toThrow()

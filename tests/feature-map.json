@@ -35,6 +35,22 @@
     ],
     "remaining": []
   },
+  "src/app/api/daily-log-images/[imageId]/route.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts"
+    ],
+    "remaining": [
+      "No route-level test for anonymous and cross-farmer image requests."
+    ]
+  },
+  "src/app/api/daily-logs/[logId]/pipeline/route.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts"
+    ],
+    "remaining": [
+      "No route-level test for anonymous and cross-farmer pipeline requests."
+    ]
+  },
   "src/app/api/healthz/route.ts": {
     "tests": [
       "tests/security/ops-health.test.ts"
@@ -133,7 +149,8 @@
   "src/app/dashboard/daily-log/actions.ts": {
     "tests": [
       "tests/features-db/workflows.test.ts",
-      "tests/ui/feature-flows.spec.ts"
+      "tests/ui/feature-flows.spec.ts",
+      "tests/unit/daily-log-embedding-text.test.ts"
     ],
     "remaining": [
       "Photo persistence, idempotent duplicate prevention, interrupted submissions and user-triggered analysis retry."
@@ -142,7 +159,8 @@
   "src/app/dashboard/daily-log/page.tsx": {
     "tests": [
       "tests/features-db/workflows.test.ts",
-      "tests/ui/feature-flows.spec.ts"
+      "tests/ui/feature-flows.spec.ts",
+      "tests/unit/daily-log-embedding-text.test.ts"
     ],
     "remaining": [
       "Photo persistence, idempotent duplicate prevention, interrupted submissions and user-triggered analysis retry."

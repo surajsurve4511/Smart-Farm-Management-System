@@ -1,20 +1,17 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Smart Farm Management System
 
-# Run and deploy your AI Studio app
+Smart Farm OS is a Next.js 16 application with a Supabase PostgreSQL database and pgvector search. Vercel hosts the Next.js app; the server connects to Supabase through a private database connection string.
 
-This contains everything you need to run your app locally.
+## Run locally
 
-View your app in AI Studio: https://ai.studio/apps/drive/1BIjSSl_N7JvqxgbZwTfn5sx5nx5HiivB
+1. Use Node.js 22 and install dependencies with `npm ci`.
+2. Copy `.env.local.example` to `.env.local` and set `AUTH_SECRET` and `GEMINI_API_KEY`.
+3. Start local PostgreSQL with pgvector, then run `npm run db:setup` and `npm run db:migrate`.
+4. Set `EMBEDDING_PROVIDER=ollama` and start Ollama for local embeddings, or use `EMBEDDING_PROVIDER=gemini` with a Gemini API key.
+5. Start the app with `npm run dev`.
 
-## Run Locally
+## Deploy
 
-**Prerequisites:**  Node.js
+See [Vercel and Supabase deployment](docs/VERCEL_SUPABASE_DEPLOYMENT.md) for the Vercel project settings, Supabase connection setup, migrations, and environment variables.
 
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+The app uses its own server-side sign-in and session cookies. It does not require Supabase Auth or a Supabase service-role key. Never expose `DATABASE_URL`, `AUTH_SECRET`, or `GEMINI_API_KEY` with a `NEXT_PUBLIC_` prefix.

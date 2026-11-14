@@ -12,7 +12,7 @@ it.each(['query', 'document'] as const)('uses local Ollama and the %s retrieval 
 })
 it.each([[], Array(384).fill(1), Array(768).fill(0), Array(768).fill('bad')])('rejects malformed vectors', async vector => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ embeddings: [vector] }) }))
-  await expect(embedText('test')).rejects.toThrow('invalid 768-dimensional')
+  await expect(embedText('test')).rejects.toThrow('valid 768-dimensional')
 })
 it('never sends embedding data to a remote host', async () => {
   vi.stubEnv('OLLAMA_BASE_URL', 'https://example.com')

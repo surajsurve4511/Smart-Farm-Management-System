@@ -15,7 +15,7 @@ try {
   created = true
   const code = await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--config', 'vitest.integration.config.ts'], {
-      stdio: 'inherit', env: { ...process.env, PGDATABASE: database, FARM_SECURITY_TEST_DATABASE: database },
+      stdio: 'inherit', env: { ...process.env, DATABASE_URL: '', PGDATABASE: database, FARM_SECURITY_TEST_DATABASE: database },
     })
     child.on('error', reject)
     child.on('exit', resolve)

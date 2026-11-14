@@ -30,4 +30,4 @@ Apply the schema change with:
 npm run db:migrate
 ```
 
-The provided `test_images/melograno-malattia.jpg` is available as **Use provided pomegranate leaf demo** in the journal photo step. The journal accepts up to five JPG, PNG, or WebP files, up to 2 MB each and 8 MB total. History shows the saved image, generated description, analysis, and embedding model; the processing panel shows pipeline events as they are written.
+The provided `public/demo/melograno-malattia.jpg` is available as **Use provided pomegranate leaf demo** in the journal photo step. The journal accepts up to five JPG, PNG, or WebP files, up to 2 MB each and 2.5 MB total. The upload cap keeps the encoded Server Action request within Vercel's function payload limit.

@@ -6,7 +6,7 @@ try {
   await initializeTestDatabase(database)
   process.exitCode = await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--config', 'vitest.features.config.ts', ...process.argv.slice(2).filter(arg => arg !== '--acceptance')], {
-      stdio: 'inherit', env: { ...process.env, PGDATABASE: database.name, FARM_FEATURE_TEST_DATABASE: database.name, FARM_ACCEPTANCE: process.argv.includes('--acceptance') ? '1' : '0' },
+      stdio: 'inherit', env: { ...process.env, DATABASE_URL: '', PGDATABASE: database.name, FARM_FEATURE_TEST_DATABASE: database.name, FARM_ACCEPTANCE: process.argv.includes('--acceptance') ? '1' : '0' },
     })
     child.on('error', reject); child.on('exit', code => resolve(code ?? 1))
   })

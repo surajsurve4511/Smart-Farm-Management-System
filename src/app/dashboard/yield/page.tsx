@@ -1,28 +1,45 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { TrendingUp, Sprout, BarChart3, Sparkles, RefreshCw, MapPinned } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { Sprout, BarChart3, Sparkles, RefreshCw, MapPinned } from 'lucide-react'
 import { getYieldPredictions } from './actions'
+import { formatRevenueEstimate, formatYieldConfidence, formatYieldComparison } from './format'
 import Link from 'next/link'
 
+type YieldPrediction = {
+  plot_name: string
+  crop: string
+  area: string | number | null
+  crop_stage: string | null
+  sowing_date?: string | null
+  predicted_yield_per_acre: number | string
+  total_yield: number | string
+  confidence: string
+  factors: string[]
+  revenue_range: unknown
+  comparison: string
+  log_count: number
+}
+
 export default function YieldPage() {
-  const [predictions, setPredictions] = useState<any[]>([])
+  const [predictions, setPredictions] = useState<YieldPrediction[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => { load() }, [])
-
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const data = await getYieldPredictions()
+      const data = await getYieldPredictions() as YieldPrediction[]
       setPredictions(data)
-    } catch (err: any) {
-      setError(err.message)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Yield forecasts could not be loaded.')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
-  }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
 
   const confidenceColor = (c: string) => {
     if (c === 'high') return 'emerald'
@@ -78,7 +95,7 @@ export default function YieldPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {predictions.map((p: any, i: number) => (
+          {predictions.map((p, i) => (
             <div key={i} className="panel p-6 sm:p-8">
               <div className="flex flex-wrap items-start justify-between gap-4 mb-6 pb-4 border-b border-[var(--line)]">
                 <div className="flex items-center gap-3">
@@ -94,7 +111,7 @@ export default function YieldPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={`badge badge-${confidenceColor(p.confidence)}`}>
-                    {p.confidence} confidence
+                    {formatYieldConfidence(p.confidence)} confidence
                   </span>
                   <span className="text-xs" style={{ color: 'var(--muted)' }}>
                     {p.log_count} logs analyzed
@@ -118,7 +135,7 @@ export default function YieldPage() {
                 <div className="farm-inset p-4 rounded-xl">
                   <p className="eyebrow mb-1">Revenue Estimate</p>
                   <p className="text-2xl font-bold font-mono text-purple-600 dark:text-purple-400">
-                    {typeof p.revenue_range === 'string' && p.revenue_range.includes('₹') ? p.revenue_range : p.revenue_range}
+                    {formatRevenueEstimate(p.revenue_range)}
                   </p>
                 </div>
               </div>
@@ -140,7 +157,7 @@ export default function YieldPage() {
                 <div className="farm-inset p-3.5 rounded-xl border border-[var(--line)]">
                   <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 font-medium">
                     <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-                    <span>vs Indian Average: {p.comparison}</span>
+                    <span>vs Indian Average: {formatYieldComparison(p.comparison)}</span>
                   </p>
                 </div>
               )}

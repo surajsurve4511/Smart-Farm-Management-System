@@ -25,6 +25,7 @@ dist-ssr
 
 # Next.js generated files and browser validation artifacts
 .next/
+/.next-*/
 next-env.d.ts
 *.tsbuildinfo
 playwright-report/
