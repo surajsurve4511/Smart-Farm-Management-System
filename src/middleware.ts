@@ -1,19 +1,23 @@
-import { type NextRequest } from 'next/server'
-import { updateSession } from '@/lib/supabase/middleware'
+import { NextResponse, type NextRequest } from 'next/server'
+import { AUTH_COOKIE_NAME, verifySessionToken } from '@/lib/session'
 
 export async function middleware(request: NextRequest) {
-  return await updateSession(request)
+  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value
+  const user = token ? await verifySessionToken(token) : null
+  const pathname = request.nextUrl.pathname
+
+  // Protect dashboard and onboarding routes
+  if (!user && (pathname.startsWith('/dashboard') || pathname.startsWith('/onboarding'))) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/login'
+    return NextResponse.redirect(url)
+  }
+
+  return NextResponse.next()
 }
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public files (images, etc.)
-     */
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

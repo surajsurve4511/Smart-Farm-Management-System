@@ -1,52 +1,56 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
-import { embedText } from '@/lib/gemini'
+import { query, toSqlVector } from '@/lib/db'
+import { getCurrentUser } from '@/lib/auth'
+import { embedTextWithFallback } from '@/lib/embeddings'
 import { revalidatePath } from 'next/cache'
 
 export async function getSchemes(category?: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (!user) throw new Error('Not authenticated')
 
-  let query = supabase.from('schemes').select('*').eq('is_active', true).order('created_at', { ascending: false })
+  let sql = 'SELECT * FROM public.schemes WHERE is_active = true'
+  const params: any[] = []
+
   if (category && category !== 'all') {
-    query = query.eq('category', category)
+    params.push(category)
+    sql += ` AND category = $${params.length}`
   }
 
-  const { data, error } = await query
-  if (error) throw new Error('Failed to load schemes: ' + error.message)
+  sql += ' ORDER BY created_at DESC'
 
-  // If schemes table is empty, seed it
-  if (!data || data.length === 0) {
-    await seedSchemes()
-    const { data: seeded } = await query
-    return seeded || []
-  }
+  const res = await query(sql, params)
+
+  const schemes = res.rows || []
 
   // Get farmer profile for eligibility check
-  const { data: profile } = await supabase
-    .from('farmer_profiles')
-    .select('state, land_holding_acres, farming_type')
-    .eq('id', user.id)
-    .single()
+  const profileRes = await query(
+    'SELECT state, land_holding_acres, farming_type FROM public.farmer_profiles WHERE id = $1',
+    [user.id]
+  )
+  const profile = profileRes.rows[0]
 
   // Annotate with eligibility
-  return (data || []).map(scheme => {
+  return schemes.map((scheme) => {
     let eligible = true
     const criteria = scheme.eligibility_criteria as any
     if (criteria && profile) {
-      if (criteria.states && criteria.states.length > 0 && !criteria.states.includes(profile.state)) eligible = false
-      if (criteria.land_max_acres && profile.land_holding_acres && profile.land_holding_acres > criteria.land_max_acres) eligible = false
-      if (criteria.farming_type && criteria.farming_type !== profile.farming_type) eligible = false
+      if (criteria.states && criteria.states.length > 0 && !criteria.states.includes(profile.state)) {
+        eligible = false
+      }
+      if (criteria.land_max_acres && profile.land_holding_acres && parseFloat(profile.land_holding_acres) > criteria.land_max_acres) {
+        eligible = false
+      }
+      if (criteria.farming_type && criteria.farming_type !== profile.farming_type) {
+        eligible = false
+      }
     }
     return { ...scheme, is_eligible: eligible }
   })
 }
 
 export async function seedSchemes() {
-  const supabase = await createClient()
-
+  if (!(await getCurrentUser())) throw new Error('Not authenticated')
   const SCHEMES = [
     { title: 'PM-KISAN', description: 'Direct income support of ₹6,000/year to small & marginal farmers in 3 installments.', scheme_type: 'government', category: 'subsidy', provider: 'Ministry of Agriculture', benefit_amount: '₹6,000/year', application_url: 'https://pmkisan.gov.in', eligibility_criteria: { land_max_acres: 5 } },
     { title: 'PMFBY (Crop Insurance)', description: 'Pradhan Mantri Fasal Bima Yojana — subsidized crop insurance covering natural calamities, pests.', scheme_type: 'government', category: 'insurance', provider: 'Ministry of Agriculture', benefit_amount: 'Premium subsidy up to 98%', application_url: 'https://pmfby.gov.in', eligibility_criteria: {} },
@@ -62,16 +66,45 @@ export async function seedSchemes() {
 
   for (const scheme of SCHEMES) {
     const embeddingText = `${scheme.title}: ${scheme.description}. Category: ${scheme.category}. Provider: ${scheme.provider}. Benefit: ${scheme.benefit_amount}.`
-    let embedding = null
-    try { embedding = await embedText(embeddingText) } catch { /* skip embedding */ }
+    let embeddingVectorStr: string | null = null
+    let embeddingModelId: string | null = null
+    try {
+      const embedding = await embedTextWithFallback(embeddingText)
+      embeddingVectorStr = toSqlVector(embedding.vector)
+      embeddingModelId = embedding.modelId
+    } catch {
+      /* skip embedding */
+    }
 
-    await supabase.from('schemes').insert({
-      ...scheme,
-      is_active: true,
-      source_url: scheme.application_url,
-      last_verified: new Date().toISOString(),
-      embedding,
-    })
+    await query(
+      `INSERT INTO public.schemes (
+         title, description, scheme_type, category, provider, benefit_amount,
+         application_url, is_active, source_url, local_embedding, local_embedding_model
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8, ${embeddingVectorStr ? '$9::vector, $10' : 'NULL, NULL'})`,
+      embeddingVectorStr
+        ? [
+            scheme.title,
+            scheme.description,
+            scheme.scheme_type,
+            scheme.category,
+            scheme.provider,
+            scheme.benefit_amount,
+            scheme.application_url,
+            scheme.application_url,
+            embeddingVectorStr,
+            embeddingModelId,
+          ]
+        : [
+            scheme.title,
+            scheme.description,
+            scheme.scheme_type,
+            scheme.category,
+            scheme.provider,
+            scheme.benefit_amount,
+            scheme.application_url,
+            scheme.application_url,
+          ]
+    )
   }
 
   revalidatePath('/dashboard/schemes')

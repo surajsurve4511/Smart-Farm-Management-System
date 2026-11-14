@@ -1,17 +1,19 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
-import { embedText, consultCropSpecialist } from '@/lib/gemini'
+import { embedTextWithFallback } from '@/lib/embeddings'
+import { query, toSqlVector } from '@/lib/db'
+import { getCurrentUser } from '@/lib/auth'
+import { consultCropSpecialist } from '@/lib/gemini'
 import { getCropBySlug } from '@/lib/cropData'
 import type { VectorSearchResult } from '@/lib/types'
+import { wrapUntrustedContext, sanitizeUntrustedContent } from '@/lib/validation'
 
 /**
  * Ask the crop specialist consultant a question
  * RAG pipeline: embed → vector search crop research + farmer logs → Gemini specialist
  */
 export async function askCropSpecialist(question: string, cropSlug: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (!user) return { text: 'Please log in first.', ragSourceCount: 0 }
 
   const crop = getCropBySlug(cropSlug)
@@ -19,55 +21,38 @@ export async function askCropSpecialist(question: string, cropSlug: string) {
 
   try {
     // 1. Embed the question
-    const queryEmbedding = await embedText(question)
+    const queryEmbedding = await embedTextWithFallback(question, 'query')
+    const vectorStr = toSqlVector(queryEmbedding.vector)
 
-    // 2. Search crop research embeddings (if table exists)
-    let ragContext = ''
-    let ragSourceCount = 0
-    try {
-      const { data: researchResults } = await supabase.rpc('match_crop_research', {
-        query_embedding: queryEmbedding,
-        p_crop_slug: cropSlug,
-        match_count: 5,
-      })
-      if (researchResults?.length) {
-        ragContext = researchResults.map(
-          (r: { chunk_text: string; source: string; similarity: number }) =>
-            `[${r.source}] ${r.chunk_text}`
-        ).join('\n\n')
-        ragSourceCount = researchResults.length
-      }
-    } catch {
-      // Table may not exist yet — that's OK, we have the static research context
-    }
-
-    // 3. Search farmer's own daily logs for personal context
+    // 2. Search farmer's own daily logs for personal context using pgvector
     let farmLogContext = ''
     try {
-      const { data: relevantLogs } = await supabase.rpc('match_daily_logs', {
-        query_embedding: queryEmbedding,
-        match_threshold: 0.60,
-        match_count: 3,
-        p_farmer_id: user.id,
-      })
-      if (relevantLogs?.length) {
-        farmLogContext = relevantLogs.map(
-          (log: VectorSearchResult) =>
-            `[${log.log_date}] ${log.plot_name}: ${log.notes} | Analysis: ${log.ai_analysis || 'N/A'}`
-        ).join('\n')
+      const relevantLogsRes = await query<VectorSearchResult>(
+        'SELECT * FROM match_local_daily_logs($1::vector, $2, $3, $4::uuid, $5)',
+        [vectorStr, 0.6, 3, user.id, queryEmbedding.modelId]
+      )
+      const relevantLogs = relevantLogsRes.rows || []
+      if (relevantLogs.length > 0) {
+        const rawLogText = relevantLogs
+          .map(
+            (log: VectorSearchResult) =>
+              `[${log.log_date}] ${sanitizeUntrustedContent(log.plot_name)}: ${sanitizeUntrustedContent(log.notes)} | Analysis: ${sanitizeUntrustedContent(log.ai_analysis || 'N/A')}`
+          )
+          .join('\n')
+        farmLogContext = wrapUntrustedContext(rawLogText, 'untrusted_farm_context')
       }
     } catch {
       // No logs yet — fine
     }
 
-    // 4. Get farmer profile for personalization
-    const { data: profile } = await supabase
-      .from('farmer_profiles')
-      .select('state, district, farming_type')
-      .eq('id', user.id)
-      .single()
+    // 3. Get farmer profile for personalization
+    const profileRes = await query(
+      'SELECT state, district, farming_type FROM public.farmer_profiles WHERE id = $1',
+      [user.id]
+    )
+    const profile = profileRes.rows[0]
 
-    // 5. Call the specialist consultant
+    // 4. Call the specialist consultant
     const response = await consultCropSpecialist({
       question,
       cropName: crop.name,
@@ -78,11 +63,11 @@ export async function askCropSpecialist(question: string, cropSlug: string) {
         district: profile?.district || undefined,
         farmingType: profile?.farming_type || undefined,
       },
-      ragContext,
+      ragContext: '',
       farmLogContext,
     })
 
-    return { text: response, ragSourceCount }
+    return { text: response, ragSourceCount: farmLogContext ? 1 : 0 }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error'
     return { text: 'AI Error: ' + message, ragSourceCount: 0 }

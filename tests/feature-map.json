@@ -1,0 +1,359 @@
+{
+  "src/app/(auth)/actions.ts": {
+    "tests": [
+      "tests/security/signup.test.ts",
+      "tests/security/session.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Account recovery, email verification and login abuse protection."
+    ]
+  },
+  "src/app/(auth)/login/page.tsx": {
+    "tests": [
+      "tests/security/signup.test.ts",
+      "tests/security/session.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Account recovery, email verification and login abuse protection."
+    ]
+  },
+  "src/app/(auth)/signup/page.tsx": {
+    "tests": [
+      "tests/security/signup.test.ts",
+      "tests/security/session.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Account recovery, email verification and login abuse protection."
+    ]
+  },
+  "src/app/api/analyze-frame/route.ts": {
+    "tests": [
+      "tests/security/image-api.test.ts"
+    ],
+    "remaining": []
+  },
+  "src/app/api/healthz/route.ts": {
+    "tests": [
+      "tests/security/ops-health.test.ts"
+    ],
+    "remaining": []
+  },
+  "src/app/api/swarm/orchestration/route.ts": {
+    "tests": [
+      "tests/unit/swarm-prototype.test.ts"
+    ],
+    "remaining": [
+      "Prototype only: authentication, strict payload validation, real hardware, durable dispatch and cancellation are not implemented."
+    ]
+  },
+  "src/app/auth/callback/route.ts": {
+    "tests": [
+      "tests/security/signup.test.ts",
+      "tests/security/session.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Account recovery, email verification and login abuse protection."
+    ]
+  },
+  "src/app/auth/signout/route.ts": {
+    "tests": [
+      "tests/security/signup.test.ts",
+      "tests/security/session.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Account recovery, email verification and login abuse protection."
+    ]
+  },
+  "src/app/dashboard/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": []
+  },
+  "src/app/dashboard/ai-chat/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Live cloud generation and advice quality; multilingual relevance; malformed output contracts."
+    ]
+  },
+  "src/app/dashboard/ai-chat/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Live cloud generation and advice quality; multilingual relevance; malformed output contracts."
+    ]
+  },
+  "src/app/dashboard/ai-video/page.tsx": {
+    "tests": [
+      "tests/security/image-api.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Real camera permissions, media lifecycle and successful cloud diagnosis end to end."
+    ]
+  },
+  "src/app/dashboard/crop-guidance/[slug]/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Live cloud generation and advice quality; multilingual relevance; malformed output contracts."
+    ]
+  },
+  "src/app/dashboard/crop-guidance/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Live cloud generation and advice quality; multilingual relevance; malformed output contracts."
+    ]
+  },
+  "src/app/dashboard/crop-guidance/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Live cloud generation and advice quality; multilingual relevance; malformed output contracts."
+    ]
+  },
+  "src/app/dashboard/daily-log/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Photo persistence, idempotent duplicate prevention, interrupted submissions and user-triggered analysis retry."
+    ]
+  },
+  "src/app/dashboard/daily-log/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Photo persistence, idempotent duplicate prevention, interrupted submissions and user-triggered analysis retry."
+    ]
+  },
+  "src/app/dashboard/daily-log/tank-mix-actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Photo persistence, idempotent duplicate prevention, interrupted submissions and user-triggered analysis retry."
+    ]
+  },
+  "src/app/dashboard/digital-twin/page.tsx": {
+    "tests": [
+      "tests/unit/provider-flows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Provider response schema and value bounds, fallback disclosure and scientific validation."
+    ]
+  },
+  "src/app/dashboard/farms/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Full input-boundary and concurrency matrix; edit controls where not yet exposed in UI."
+    ]
+  },
+  "src/app/dashboard/farms/bed-actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Full input-boundary and concurrency matrix; edit controls where not yet exposed in UI."
+    ]
+  },
+  "src/app/dashboard/farms/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Full input-boundary and concurrency matrix; edit controls where not yet exposed in UI."
+    ]
+  },
+  "src/app/dashboard/farms/plant-actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Full input-boundary and concurrency matrix; edit controls where not yet exposed in UI."
+    ]
+  },
+  "src/app/dashboard/inventory/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Full input-boundary and concurrency matrix; edit controls where not yet exposed in UI."
+    ]
+  },
+  "src/app/dashboard/inventory/nursery-actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Full input-boundary and concurrency matrix; edit controls where not yet exposed in UI."
+    ]
+  },
+  "src/app/dashboard/inventory/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Full input-boundary and concurrency matrix; edit controls where not yet exposed in UI."
+    ]
+  },
+  "src/app/dashboard/livestock/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Full input-boundary and concurrency matrix; edit controls where not yet exposed in UI."
+    ]
+  },
+  "src/app/dashboard/livestock/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Full input-boundary and concurrency matrix; edit controls where not yet exposed in UI."
+    ]
+  },
+  "src/app/dashboard/market/actions.ts": {
+    "tests": [
+      "tests/unit/provider-flows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Live provider data quality and stale cache behavior."
+    ]
+  },
+  "src/app/dashboard/market/page.tsx": {
+    "tests": [
+      "tests/unit/provider-flows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Live provider data quality and stale cache behavior."
+    ]
+  },
+  "src/app/dashboard/nano-management/page.tsx": {
+    "tests": [
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Static prototype: deployment controls have no real backend."
+    ]
+  },
+  "src/app/dashboard/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": []
+  },
+  "src/app/dashboard/schemes/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Eligibility boundary conditions and source freshness."
+    ]
+  },
+  "src/app/dashboard/schemes/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Eligibility boundary conditions and source freshness."
+    ]
+  },
+  "src/app/dashboard/settings/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Notification preferences persistence and concurrent persona updates."
+    ]
+  },
+  "src/app/dashboard/settings/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Notification preferences persistence and concurrent persona updates."
+    ]
+  },
+  "src/app/dashboard/yield/actions.ts": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Live cloud generation and advice quality; multilingual relevance; malformed output contracts."
+    ]
+  },
+  "src/app/dashboard/yield/page.tsx": {
+    "tests": [
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": [
+      "Live cloud generation and advice quality; multilingual relevance; malformed output contracts."
+    ]
+  },
+  "src/app/onboarding/actions.ts": {
+    "tests": [
+      "tests/security-db/onboarding-transaction.test.ts",
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": []
+  },
+  "src/app/onboarding/page.tsx": {
+    "tests": [
+      "tests/security-db/onboarding-transaction.test.ts",
+      "tests/features-db/workflows.test.ts",
+      "tests/ui/feature-flows.spec.ts"
+    ],
+    "remaining": []
+  },
+  "src/app/page.tsx": {
+    "tests": [
+      "tests/ui/redesign.spec.ts"
+    ],
+    "remaining": []
+  }
+}

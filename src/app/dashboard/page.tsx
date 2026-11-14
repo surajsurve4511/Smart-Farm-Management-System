@@ -1,297 +1,659 @@
 'use client'
 
+/** Data-backed adaptive farm overview with persona-specific views and KPIs. Codex, 2026-10-28. */
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { IndianRupee, MapPinned, Leaf, AlertTriangle, Bot, CalendarPlus, TrendingUp, Sprout, Landmark, ChevronRight, Activity, Heart, Package, Loader2 } from 'lucide-react'
+import Image from 'next/image'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  AlertTriangle,
+  Building2,
+  CalendarDays,
+  Check,
+  Droplets,
+  Landmark,
+  Leaf,
+  MapPinned,
+  NotebookPen,
+  Package,
+  PawPrint,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Sprout,
+  ScanLine,
+} from 'lucide-react'
 import { getDashboardData } from './actions'
+import { waterPersonalPlant } from './farms/plant-actions'
+import { WeatherWidget } from '@/components/WeatherWidget'
+import type { OperationalPersona } from '@/lib/navigation'
 
-const QUICK_ACTIONS = [
-  { href: '/dashboard/daily-log', label: "Log Today's Activity", icon: CalendarPlus, color: 'emerald' },
-  { href: '/dashboard/ai-chat', label: 'Ask AI Agronomist', icon: Bot, color: 'cyan' },
-  { href: '/dashboard/crop-guidance', label: 'Crop Knowledge Base', icon: Sprout, color: 'green' },
-  { href: '/dashboard/market', label: 'Check Market Prices', icon: TrendingUp, color: 'amber' },
-  { href: '/dashboard/schemes', label: 'Browse Schemes', icon: Landmark, color: 'purple' },
-]
-
-const COLOR_ICON: Record<string, string> = {
-  emerald: 'bg-emerald-500/10 text-emerald-400',
-  cyan: 'bg-cyan-500/10 text-cyan-400',
-  green: 'bg-green-500/10 text-green-400',
-  amber: 'bg-amber-500/10 text-amber-400',
-  purple: 'bg-purple-500/10 text-purple-400',
+interface OverviewData {
+  activePersona?: OperationalPersona
+  profile: { full_name: string; district: string | null; state: string } | null
+  kpis: {
+    farmCount: number
+    plotCount: number
+    totalArea: number
+    activeCrops: number
+    alertCount: number
+    totalAnimals: number
+    inventoryItems: number
+    totalPlants?: number
+    thrivingPlants?: number
+    needsWaterCount?: number
+    totalBeds?: number
+    totalBedAreaSqFt?: number
+    companionCropsCount?: number
+    totalFacilities?: number
+    totalTrayCapacity?: number
+    avgVpdTarget?: number
+    dailyMilk?: number
+    livestockValue?: number
+    sickAnimals?: number
+  }
+  plots: { id: string; name: string; current_crop: string | null; crop_stage: string | null; area_acres: number }[]
+  personalPlants?: { id: string; plant_nickname: string; species: string; pot_size_inches: number; light_exposure: string; watering_frequency_days: number; last_watered_date: string | null; health_status: string }[]
+  homesteadBeds?: { id: string; bed_label: string; length_feet: number; width_feet: number; soil_mix: string; primary_crops: string[] }[]
+  nurseryFacilities?: { id: string; facility_name: string; facility_type: string; total_tray_capacity: number; vpd_target_kpa: number }[]
+  livestockList?: { id: string; count: number; current_market_rate: number; milk_yield_liters_per_day: number; health_status: string }[]
+  recentLogs: { id: string; notes: string | null; weather_condition: string | null; pest_observed: boolean; disease_observed: boolean; created_at: string }[]
 }
 
 export default function DashboardPage() {
-  const [data, setData] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<OverviewData | null>(null)
+  const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [wateringId, setWateringId] = useState<string | null>(null)
+
+  const handleWaterPlant = async (plantId: string, e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setWateringId(plantId)
+    try {
+      await waterPersonalPlant(plantId)
+      const fresh = await getDashboardData()
+      setData(fresh as unknown as OverviewData)
+    } catch (err) {
+      console.error('Failed to water plant', err)
+    } finally {
+      setWateringId(null)
+    }
+  }
 
   useEffect(() => {
-    async function load() {
-      try {
-        const result = await getDashboardData()
-        setData(result)
-      } catch { /* empty */ }
-      setLoading(false)
+    let active = true
+    getDashboardData()
+      .then(result => {
+        if (active) {
+          setData(result as unknown as OverviewData)
+          setError(false)
+        }
+      })
+      .catch(() => {
+        if (active) setError(true)
+      })
+    return () => {
+      active = false
     }
-    load()
-  }, [])
+  }, [attempt])
 
-  if (loading) {
+  if (error) {
     return (
-      <div className="flex items-center justify-center py-32">
-        <Loader2 className="w-8 h-8 text-emerald-400 animate-spin" />
+      <div className="workspace-empty" role="alert">
+        <AlertTriangle size={36} />
+        <h1>Your farm overview couldn’t load.</h1>
+        <p>Your records haven’t changed. Try connecting again in a moment.</p>
+        <button
+          className="button button-purple"
+          onClick={() => {
+            setError(false)
+            setAttempt(value => value + 1)
+          }}
+        >
+          <RefreshCw size={17} />
+          Try again
+        </button>
       </div>
     )
   }
 
-  const k = data?.kpis || {}
-  const profile = data?.profile
-  const logs = data?.recentLogs || []
+  if (!data) {
+    return (
+      <div className="overview-loading" role="status" aria-label="Loading your farm overview">
+        <div className="skeleton loading-title" />
+        <div className="skeleton loading-banner" />
+        <div className="loading-stats">
+          {[0, 1, 2, 3].map(i => (
+            <div className="skeleton" key={i} />
+          ))}
+        </div>
+        <span className="sr-only">Loading your farm overview</span>
+      </div>
+    )
+  }
 
-  const KPI_CARDS = [
-    {
-      label: 'Livestock Value',
-      value: k.livestockValue > 0 ? `₹${(k.livestockValue / 100000).toFixed(1)}L` : '₹0',
-      icon: IndianRupee,
-      orb: 'bg-emerald-500/20', iconBg: 'bg-emerald-500/10', iconColor: 'text-emerald-400',
-      border: 'hover:border-emerald-500/30', glow: 'shadow-[0_0_20px_rgba(16,185,129,0.15)]',
-    },
-    {
-      label: 'Active Plots',
-      value: String(k.plotCount || 0).padStart(2, '0'),
-      icon: MapPinned,
-      orb: 'bg-blue-500/20', iconBg: 'bg-blue-500/10', iconColor: 'text-blue-400',
-      border: 'hover:border-blue-500/30', glow: 'shadow-[0_0_20px_rgba(59,130,246,0.15)]',
-    },
-    {
-      label: 'Active Crops',
-      value: String(k.activeCrops || 0).padStart(2, '0'),
-      icon: Leaf,
-      orb: 'bg-cyan-500/20', iconBg: 'bg-cyan-500/10', iconColor: 'text-cyan-400',
-      border: 'hover:border-cyan-500/30', glow: 'shadow-[0_0_20px_rgba(6,182,212,0.15)]',
-    },
-    {
-      label: 'Active Alerts',
-      value: String(k.alertCount || 0).padStart(2, '0'),
-      icon: AlertTriangle,
-      orb: 'bg-red-500/20', iconBg: 'bg-red-500/10', iconColor: 'text-red-400',
-      border: 'hover:border-red-500/30', glow: 'shadow-[0_0_20px_rgba(239,68,68,0.15)]',
-    },
+  const { kpis: k, profile, plots, recentLogs: logs, activePersona = 'broadacre_crops' } = data
+  const firstName = profile?.full_name?.split(' ')[0] || 'grower'
+
+  // Persona-adaptive copy and stats configuration
+  let eyebrow = 'YOUR FARM, AT A GLANCE'
+  let headingTitle = 'Let’s make room for growth'
+  let welcomePill = '✳ A FRESH PERSPECTIVE, EVERY DAY'
+  let welcomeTagline = 'Good things take care.'
+  let welcomeDescription = 'Check in on your fields, capture a little progress, and make your next move a thoughtful one.'
+  let actionButtonText = 'Log today’s activity'
+  let actionButtonHref = '/dashboard/daily-log'
+
+  let stats = [
+    { label: 'Acres in your plots', value: k.totalArea.toLocaleString('en-IN', { maximumFractionDigits: 1 }), detail: `${k.farmCount} ${k.farmCount === 1 ? 'farm' : 'farms'} in your workspace`, icon: MapPinned, tone: 'mint', href: '/dashboard/farms' },
+    { label: 'Growing spaces', value: String(k.plotCount).padStart(2, '0'), detail: 'Your registered plots', icon: Sprout, tone: 'lilac', href: '/dashboard/farms' },
+    { label: 'Crop varieties', value: String(k.activeCrops).padStart(2, '0'), detail: 'Growing across your fields', icon: Leaf, tone: 'peach', href: '/dashboard/crop-guidance' },
+    { label: 'Recorded alerts', value: String(k.alertCount).padStart(2, '0'), detail: 'In your 10 most recent logs', icon: AlertTriangle, tone: 'yellow', href: '/dashboard/daily-log' },
   ]
 
+  if (activePersona === 'personal_plants') {
+    eyebrow = 'PERSONAL BOTANICAL CARE, AT A GLANCE'
+    headingTitle = 'Nurture every pot and petal'
+    welcomePill = '✳ PERSONAL INDOOR & BALCONY CARE'
+    welcomeTagline = 'Greenery thrives with gentle care.'
+    welcomeDescription = 'Keep track of hydration schedules, sunlight exposure, and leaf vigor for your indoor companions.'
+    actionButtonText = 'Log plant care'
+    stats = [
+      { label: 'Potted plants', value: String(k.totalPlants ?? 0).padStart(2, '0'), detail: 'Balcony & houseplant containers', icon: Sprout, tone: 'mint', href: '/dashboard/daily-log' },
+      { label: 'Needs water', value: String(k.needsWaterCount ?? 0).padStart(2, '0'), detail: 'Scheduled for hydration today', icon: Droplets, tone: 'peach', href: '/dashboard/daily-log' },
+      { label: 'Thriving health', value: String(k.thrivingPlants ?? 0).padStart(2, '0'), detail: 'Foliage in peak vitality', icon: Sparkles, tone: 'lilac', href: '/dashboard/daily-log' },
+      { label: 'Care journal', value: String(logs.length).padStart(2, '0'), detail: 'Observations recorded', icon: NotebookPen, tone: 'yellow', href: '/dashboard/daily-log' },
+    ]
+  } else if (activePersona === 'homestead_garden') {
+    eyebrow = 'HOMESTEAD GARDEN, AT A GLANCE'
+    headingTitle = 'Cultivate abundance from living soil'
+    welcomePill = '✳ HOMESTEAD & BACKYARD PRODUCE'
+    welcomeTagline = 'Fresh harvests, row by row.'
+    welcomeDescription = 'Manage your raised beds, companion interplanting, and kitchen garden rotation for maximum vitality.'
+    actionButtonText = 'Log garden observation'
+    stats = [
+      { label: 'Garden beds', value: String(k.totalBeds ?? 0).padStart(2, '0'), detail: 'Active raised beds & plots', icon: Sprout, tone: 'mint', href: '/dashboard/farms' },
+      { label: 'Bed surface', value: `${(k.totalBedAreaSqFt ?? 0).toLocaleString()} sq ft`, detail: 'Cultivated garden beds', icon: MapPinned, tone: 'lilac', href: '/dashboard/farms' },
+      { label: 'Companion crops', value: String(k.companionCropsCount ?? 0).padStart(2, '0'), detail: 'Interplanted vegetables & herbs', icon: Leaf, tone: 'peach', href: '/dashboard/crop-guidance' },
+      { label: 'Recorded alerts', value: String(k.alertCount).padStart(2, '0'), detail: 'From recent inspections', icon: AlertTriangle, tone: 'yellow', href: '/dashboard/daily-log' },
+    ]
+  } else if (activePersona === 'commercial_nursery') {
+    eyebrow = 'COMMERCIAL NURSERY, AT A GLANCE'
+    headingTitle = 'Scale propagation with precision'
+    welcomePill = '✳ GREENHOUSES & PROPAGATION'
+    welcomeTagline = 'Consistency drives commercial success.'
+    welcomeDescription = 'Monitor greenhouse microclimates, plug tray counts, and wholesale seedling inventory.'
+    actionButtonText = 'Log nursery batch'
+    stats = [
+      { label: 'Nursery facilities', value: String(k.totalFacilities ?? 0).padStart(2, '0'), detail: 'Greenhouses & shade tunnels', icon: Building2, tone: 'mint', href: '/dashboard/farms' },
+      { label: 'Plug tray capacity', value: (k.totalTrayCapacity ?? 0).toLocaleString('en-IN'), detail: 'Total seedling capacity', icon: Sprout, tone: 'lilac', href: '/dashboard/inventory' },
+      { label: 'Target VPD', value: `${k.avgVpdTarget ?? 1.0} kPa`, detail: 'Target greenhouse vapor pressure', icon: Sparkles, tone: 'peach', href: '/dashboard/digital-twin' },
+      { label: 'Supplies in stock', value: String(k.inventoryItems ?? 0).padStart(2, '0'), detail: 'Trays, substrates & nutrients', icon: Package, tone: 'yellow', href: '/dashboard/inventory' },
+    ]
+  } else if (activePersona === 'animal_husbandry') {
+    eyebrow = 'LIVESTOCK & HERD, AT A GLANCE'
+    headingTitle = 'Care for your herds with confidence'
+    welcomePill = '✳ ANIMAL HUSBANDRY & ALLIED SECTORS'
+    welcomeTagline = 'Healthy herds, sustainable yields.'
+    welcomeDescription = 'Track herd health, milk production, feed reserves, and veterinary interventions across your groups.'
+    actionButtonText = 'Log livestock status'
+    stats = [
+      { label: 'Livestock count', value: String(k.totalAnimals ?? 0).padStart(2, '0'), detail: 'Registered animals & herds', icon: PawPrint, tone: 'mint', href: '/dashboard/livestock' },
+      { label: 'Daily milk yield', value: `${(k.dailyMilk ?? 0).toFixed(1)} L`, detail: 'Recorded daily production', icon: Droplets, tone: 'lilac', href: '/dashboard/livestock' },
+      { label: 'Herd valuation', value: `₹${(k.livestockValue ?? 0).toLocaleString('en-IN')}`, detail: 'Estimated livestock value', icon: Landmark, tone: 'peach', href: '/dashboard/livestock' },
+      { label: 'Health alerts', value: String(k.sickAnimals ?? 0).padStart(2, '0'), detail: 'Under veterinary observation', icon: AlertTriangle, tone: 'yellow', href: '/dashboard/livestock' },
+    ]
+  }
+
   return (
-    <div className="space-y-8 stagger-children">
-      {/* Header */}
-      <header className="flex items-center gap-4">
+    <div className="overview animate-fade-in">
+      <header className="overview-heading">
         <div>
-          <h1 className="text-4xl font-black tracking-tighter text-white">Command Center</h1>
-          {profile && (
-            <p className="text-slate-500 text-sm mt-1">Welcome back, {profile.full_name} • {profile.district || ''}, {profile.state || ''}</p>
-          )}
+          <p className="eyebrow">{eyebrow}</p>
+          <h1>{headingTitle}<span className="purple-text">.</span></h1>
         </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full ml-auto">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-          </span>
-          <span className="text-xs font-semibold text-emerald-400">Live</span>
-        </div>
+        <span className="date-chip">
+          <CalendarDays size={16} />
+          {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+        </span>
       </header>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {KPI_CARDS.map((card) => {
-          const Icon = card.icon
-          return (
-            <div
-              key={card.label}
-              className={`relative overflow-hidden backdrop-blur-xl border border-white/[0.08] rounded-3xl p-6 ${card.border} transition-all ${card.glow}`}
-              style={{ backgroundColor: 'var(--color-bg-elevated)' }}
-            >
-              <div className={`absolute -top-8 -right-8 w-24 h-24 ${card.orb} rounded-full blur-2xl pointer-events-none`} />
-              <div className="relative z-10">
-                <div className={`w-10 h-10 rounded-xl ${card.iconBg} flex items-center justify-center mb-4`}>
-                  <Icon className={`w-5 h-5 ${card.iconColor}`} />
-                </div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-slate-500 mb-1">{card.label}</p>
-                <p className="text-3xl font-bold text-white font-mono">{card.value}</p>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Farm Stats Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-5 text-center">
-          <p className="text-2xl font-bold text-white font-mono">{k.farmCount || 0}</p>
-          <p className="text-xs text-slate-500 mt-1">Farms</p>
-        </div>
-        <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-5 text-center">
-          <p className="text-2xl font-bold text-emerald-400 font-mono">{k.totalArea?.toFixed(1) || 0}</p>
-          <p className="text-xs text-slate-500 mt-1">Total Acres</p>
-        </div>
-        <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-5 text-center">
-          <p className="text-2xl font-bold text-cyan-400 font-mono">{k.totalAnimals || 0}</p>
-          <p className="text-xs text-slate-500 mt-1">Animals</p>
-        </div>
-        <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-5 text-center">
-          <p className="text-2xl font-bold text-amber-400 font-mono">{k.inventoryItems || 0}</p>
-          <p className="text-xs text-slate-500 mt-1">Inventory Items</p>
-        </div>
-      </div>
-
-      {/* AI Brief + Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* AI Daily Brief */}
-        <div className="lg:col-span-2 bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-8 shadow-2xl">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center">
-              <Bot className="w-5 h-5 text-emerald-400" />
-            </div>
-            <div>
-              <h3 className="font-bold text-white">Farm Status Summary</h3>
-              <p className="text-xs text-emerald-500 uppercase tracking-widest font-semibold">Real-time Data</p>
-            </div>
-          </div>
-          <div className="bg-black/30 border border-white/[0.05] rounded-2xl p-6 mb-6 space-y-3">
-            <p className="text-slate-300 leading-relaxed">
-              You have <strong className="text-white">{k.farmCount} farm{k.farmCount !== 1 ? 's' : ''}</strong> with <strong className="text-white">{k.plotCount} active plot{k.plotCount !== 1 ? 's' : ''}</strong> covering <strong className="text-emerald-400">{k.totalArea?.toFixed(1) || 0} acres</strong>.
-              {k.activeCrops > 0 && <> Currently growing <strong className="text-white">{k.activeCrops} crop type{k.activeCrops !== 1 ? 's' : ''}</strong>.</>}
-            </p>
-            {k.totalAnimals > 0 && (
-              <p className="text-slate-300 leading-relaxed">
-                Livestock portfolio: <strong className="text-white">{k.totalAnimals} animals</strong> valued at <strong className="text-emerald-400">₹{k.livestockValue.toLocaleString('en-IN')}</strong>.
-                {k.dailyMilk > 0 && <> Daily milk yield: <strong className="text-cyan-400">{k.dailyMilk.toFixed(1)}L</strong>.</>}
-                {k.sickAnimals > 0 && <> ⚠️ <strong className="text-red-400">{k.sickAnimals} animal{k.sickAnimals !== 1 ? 's' : ''}</strong> need attention.</>}
-              </p>
-            )}
-            {k.alertCount > 0 && (
-              <p className="text-red-400 text-sm">
-                ⚠️ {k.alertCount} pest/disease alert{k.alertCount !== 1 ? 's' : ''} in recent logs — check your daily log history.
-              </p>
-            )}
-            {k.expiringItems > 0 && (
-              <p className="text-amber-400 text-sm">
-                📦 {k.expiringItems} inventory item{k.expiringItems !== 1 ? 's' : ''} expiring within 30 days.
-              </p>
-            )}
-            {k.logCount === 0 && k.farmCount === 0 && (
-              <p className="text-slate-500">
-                Get started by adding your first farm and logging daily activities. The AI engine will build your personal knowledge base.
-              </p>
-            )}
-          </div>
-          <Link href="/dashboard/ai-chat" className="btn-primary">
-            <Bot className="w-4 h-4" />
-            Open AI Chat
+      <section className="welcome-banner">
+        <div className="welcome-copy">
+          <span className="welcome-pill"><span aria-hidden="true">✳</span> {welcomePill}</span>
+          <h2>Hello, {firstName}<span aria-hidden="true"> ☀</span><br />{welcomeTagline}</h2>
+          <p>{welcomeDescription}</p>
+          <Link href={actionButtonHref} className="button button-lime">
+            <Plus size={18} />
+            {actionButtonText}
+            <ArrowUpRight size={18} />
           </Link>
         </div>
-
-        {/* Quick Actions */}
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 shadow-2xl">
-          <h3 className="font-bold text-white mb-6 flex items-center gap-2">
-            <Activity className="w-4 h-4 text-slate-400" />
-            Quick Actions
-          </h3>
-          <div className="space-y-3">
-            {QUICK_ACTIONS.map((action) => {
-              const Icon = action.icon
-              return (
-                <Link
-                  key={action.href}
-                  href={action.href}
-                  className="flex items-center gap-4 p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] hover:bg-white/[0.05] transition-all group"
-                >
-                  <div className={`w-10 h-10 rounded-xl ${COLOR_ICON[action.color]} flex items-center justify-center`}>
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <span className="text-sm font-medium text-slate-300 group-hover:text-white transition-colors flex-1">{action.label}</span>
-                  <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all" />
-                </Link>
-              )
-            })}
-          </div>
+        <div className="welcome-art">
+          <Image src="/farm-landscape.svg" width={760} height={580} alt="Illustration of a flourishing farm" preload />
+          <span className="welcome-location">
+            <MapPinned size={15} />
+            {[profile?.district, profile?.state].filter(Boolean).join(', ') || 'Your growing space'}
+          </span>
         </div>
+      </section>
+
+      <div className="overview-stats">
+        {stats.map(({ icon: Icon, ...stat }) => (
+          <Link href={stat.href} key={stat.label} className={`stat-card tone-${stat.tone}`}>
+            <div className="stat-top">
+              <span>{stat.label}</span>
+              <Icon size={20} />
+            </div>
+            <strong>{stat.value}</strong>
+            <div className="stat-bottom">
+              <span>{stat.detail}</span>
+              <ArrowUpRight size={17} />
+            </div>
+          </Link>
+        ))}
       </div>
 
-      {/* Swarm Fleet Telemetry */}
-      <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-8 shadow-2xl relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(168,85,247,0.15),transparent_50%)] pointer-events-none" />
-        
-        <div className="flex items-center justify-between mb-8 relative z-10">
-          <div>
-            <h3 className="font-bold text-white text-xl flex items-center gap-3">
-              <div className="w-2 h-2 rounded-full bg-purple-500 animate-ping" />
-              Swarm Fleet Telemetry
-            </h3>
-            <p className="text-sm text-slate-400 mt-1">Real-time status of autonomous micro-robot fleets</p>
-          </div>
-          <div className="px-4 py-2 bg-purple-500/10 border border-purple-500/20 rounded-xl">
-            <p className="text-xs font-bold text-purple-400 uppercase tracking-widest">Active Units: 65/200</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
-          <div className="bg-black/40 border border-white/5 rounded-2xl p-5">
-            <div className="flex justify-between items-center mb-3">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Laser Weeding</p>
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            </div>
-            <p className="text-2xl font-bold text-white font-mono mb-1">50 <span className="text-sm text-slate-500 font-sans font-normal">units</span></p>
-            <p className="text-xs text-emerald-400">Sector Alpha • 45m remaining</p>
-            <div className="w-full bg-white/5 h-1.5 rounded-full mt-4 overflow-hidden">
-              <div className="bg-emerald-500 h-full w-[60%]" />
-            </div>
-          </div>
-
-          <div className="bg-black/40 border border-white/5 rounded-2xl p-5">
-            <div className="flex justify-between items-center mb-3">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Nano-Dosing</p>
-              <span className="w-2 h-2 rounded-full bg-cyan-500" />
-            </div>
-            <p className="text-2xl font-bold text-white font-mono mb-1">15 <span className="text-sm text-slate-500 font-sans font-normal">aerial drones</span></p>
-            <p className="text-xs text-cyan-400">Sector Delta • 12m remaining</p>
-            <div className="w-full bg-white/5 h-1.5 rounded-full mt-4 overflow-hidden">
-              <div className="bg-cyan-500 h-full w-[85%]" />
-            </div>
-          </div>
-
-          <div className="bg-black/40 border border-white/5 rounded-2xl p-5 border-dashed">
-            <div className="flex justify-between items-center mb-3">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Charging Hub</p>
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-            </div>
-            <p className="text-2xl font-bold text-slate-400 font-mono mb-1">135 <span className="text-sm text-slate-600 font-sans font-normal">standby</span></p>
-            <p className="text-xs text-amber-500/70">Hubs A, B, C • 100% capacity</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Activity Timeline */}
-      <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-8 shadow-2xl">
-        <h3 className="font-bold text-white mb-6">Recent Activity</h3>
-        {logs.length === 0 ? (
-          <p className="text-slate-500 text-sm">No recent activity. Start logging daily field observations to see activity here.</p>
-        ) : (
-          <div className="space-y-4">
-            {logs.map((log: any, i: number) => (
-              <div key={log.id || i} className="flex items-start gap-4">
-                <div className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${log.pest_observed || log.disease_observed ? 'bg-red-400' : 'bg-emerald-400'}`} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-slate-300">
-                    Daily log: {log.weather_condition || 'N/A'}, {log.temperature_celsius ? `${log.temperature_celsius}°C` : ''}
-                    {log.pest_observed && ' — ⚠️ Pest detected'}
-                    {log.disease_observed && ' — ⚠️ Disease detected'}
-                    {log.notes && ` — ${log.notes.substring(0, 80)}${log.notes.length > 80 ? '...' : ''}`}
-                  </p>
-                  <p className="text-xs text-slate-600 mt-1">{new Date(log.created_at).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
-                </div>
+      <div className="overview-middle">
+        {/* Dynamic primary entity panel depending on persona */}
+        {activePersona === 'personal_plants' ? (
+          <section className="panel fields-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">POTTED FLORA & SUCCULENTS</span>
+                <h2>Your potted greenery</h2>
               </div>
-            ))}
-          </div>
+              <Link href="/dashboard/daily-log" className="text-link">Care logs <ArrowUpRight size={17} /></Link>
+            </div>
+            {data.personalPlants && data.personalPlants.length > 0 ? (
+              <div className="plot-list">
+                {data.personalPlants.slice(0, 5).map((plant, i) => (
+                  <div className="plot-row flex items-center justify-between" key={plant.id}>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className={`plot-symbol tone-${['mint', 'peach', 'lilac'][i % 3]}`}>
+                        <Sprout size={27} />
+                      </span>
+                      <div className="plot-copy">
+                        <strong>{plant.plant_nickname}</strong>
+                        <small>{plant.species} · {plant.pot_size_inches}&quot; pot · {plant.light_exposure}</small>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`stage-chip capitalize ${plant.health_status === 'thriving' ? 'badge-emerald' : 'badge-amber'}`}>
+                        {plant.health_status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleWaterPlant(plant.id, e)}
+                        disabled={wateringId === plant.id}
+                        className="button button-lime text-xs py-1.5 px-3 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        data-testid="water-plant-button"
+                        title="Log watering for today"
+                      >
+                        <Droplets size={14} />
+                        {wateringId === plant.id ? 'Updating...' : 'Watered Today'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="inline-empty">
+                <span className="empty-illustration"><Sprout size={38} /></span>
+                <h3>A fresh green sanctuary starts here.</h3>
+                <p>Add your first houseplant or balcony container to track watering cycles.</p>
+                <Link href="/dashboard/daily-log" className="button button-purple">
+                  <Plus size={17} />Add first plant note
+                </Link>
+              </div>
+            )}
+            <div className="fields-footer">
+              <Check size={15} />
+              <span>Attentive care today. Flourishing foliage tomorrow.</span>
+            </div>
+          </section>
+        ) : activePersona === 'homestead_garden' ? (
+          <section className="panel fields-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">HOMESTEAD BEDS & POLYCULTURE</span>
+                <h2>Your garden beds</h2>
+              </div>
+              <Link href="/dashboard/farms" className="text-link">All beds <ArrowUpRight size={17} /></Link>
+            </div>
+            {data.homesteadBeds && data.homesteadBeds.length > 0 ? (
+              <div className="plot-list">
+                {data.homesteadBeds.slice(0, 3).map((bed, i) => (
+                  <Link href="/dashboard/farms" className="plot-row" key={bed.id}>
+                    <span className={`plot-symbol tone-${['mint', 'peach', 'lilac'][i % 3]}`}>
+                      <Sprout size={27} />
+                    </span>
+                    <div className="plot-copy">
+                      <strong>{bed.bed_label}</strong>
+                      <small>{bed.length_feet}&apos; × {bed.width_feet}&apos; · {bed.soil_mix}</small>
+                    </div>
+                    <span className="stage-chip">
+                      {bed.primary_crops.length ? bed.primary_crops.join(', ') : 'Ready for seed'}
+                    </span>
+                    <ArrowUpRight size={17} />
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="inline-empty">
+                <span className="empty-illustration"><Sprout size={38} /></span>
+                <h3>Your kitchen garden starts here.</h3>
+                <p>Register your first raised bed or polyculture plot.</p>
+                <Link href="/dashboard/farms" className="button button-purple">
+                  <Plus size={17} />Add raised bed
+                </Link>
+              </div>
+            )}
+            <div className="fields-footer">
+              <Check size={15} />
+              <span>Living soil, companion planting, and continuous harvest.</span>
+            </div>
+          </section>
+        ) : activePersona === 'commercial_nursery' ? (
+          <section className="panel fields-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">PROPAGATION & CONTROL</span>
+                <h2>Your nursery facilities</h2>
+              </div>
+              <Link href="/dashboard/farms" className="text-link">All facilities <ArrowUpRight size={17} /></Link>
+            </div>
+            {data.nurseryFacilities && data.nurseryFacilities.length > 0 ? (
+              <div className="plot-list">
+                {data.nurseryFacilities.slice(0, 3).map((f, i) => (
+                  <Link href="/dashboard/farms" className="plot-row" key={f.id}>
+                    <span className={`plot-symbol tone-${['mint', 'peach', 'lilac'][i % 3]}`}>
+                      <Building2 size={27} />
+                    </span>
+                    <div className="plot-copy">
+                      <strong>{f.facility_name}</strong>
+                      <small>{f.facility_type} · {f.total_tray_capacity.toLocaleString()} tray capacity</small>
+                    </div>
+                    <span className="stage-chip">
+                      VPD {f.vpd_target_kpa} kPa
+                    </span>
+                    <ArrowUpRight size={17} />
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="inline-empty">
+                <span className="empty-illustration"><Building2 size={38} /></span>
+                <h3>Scale seedling propagation.</h3>
+                <p>Add your first greenhouse, shade tunnel, or plug bay.</p>
+                <Link href="/dashboard/farms" className="button button-purple">
+                  <Plus size={17} />Add facility
+                </Link>
+              </div>
+            )}
+            <div className="fields-footer">
+              <Check size={15} />
+              <span>Controlled microclimates produce uniform, vigorous seedlings.</span>
+            </div>
+          </section>
+        ) : activePersona === 'animal_husbandry' ? (
+          <section className="panel fields-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">HERD & ANIMAL HEALTH</span>
+                <h2>Your livestock groups</h2>
+              </div>
+              <Link href="/dashboard/livestock" className="text-link">All animals <ArrowUpRight size={17} /></Link>
+            </div>
+            {data.livestockList && data.livestockList.length > 0 ? (
+              <div className="plot-list">
+                {data.livestockList.slice(0, 3).map((l, i) => (
+                  <Link href="/dashboard/livestock" className="plot-row" key={l.id}>
+                    <span className={`plot-symbol tone-${['mint', 'peach', 'lilac'][i % 3]}`}>
+                      <PawPrint size={27} />
+                    </span>
+                    <div className="plot-copy">
+                      <strong>{l.count} Animals</strong>
+                      <small>Yield: {l.milk_yield_liters_per_day} L/day · Rate: ₹{l.current_market_rate}</small>
+                    </div>
+                    <span className="stage-chip capitalize">
+                      {l.health_status}
+                    </span>
+                    <ArrowUpRight size={17} />
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="inline-empty">
+                <span className="empty-illustration"><PawPrint size={38} /></span>
+                <h3>Your herd ledger begins here.</h3>
+                <p>Register your first cattle herd, poultry batch, or aquaculture pond.</p>
+                <Link href="/dashboard/livestock" className="button button-purple">
+                  <Plus size={17} />Add livestock group
+                </Link>
+              </div>
+            )}
+            <div className="fields-footer">
+              <Check size={15} />
+              <span>High animal welfare correlates with peak production yields.</span>
+            </div>
+          </section>
+        ) : (
+          <section className="panel fields-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">ROOTED IN YOUR EVERYDAY</span>
+                <h2>Your growing spaces</h2>
+              </div>
+              <Link href="/dashboard/farms" className="text-link">All plots <ArrowUpRight size={17} /></Link>
+            </div>
+            {plots.length ? (
+              <div className="plot-list">
+                {plots.slice(0, 3).map((plot, i) => (
+                  <Link href="/dashboard/farms" className="plot-row" key={plot.id}>
+                    <span className={`plot-symbol tone-${['mint', 'peach', 'lilac'][i]}`}>
+                      <Sprout size={27} />
+                    </span>
+                    <div className="plot-copy">
+                      <strong>{plot.name}</strong>
+                      <small>{plot.current_crop || 'Ready for a new crop'} · {plot.area_acres} acres</small>
+                    </div>
+                    <span className="stage-chip">{plot.crop_stage?.replaceAll('_', ' ') || 'Not set'}</span>
+                    <ArrowUpRight size={17} />
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="inline-empty">
+                <span className="empty-illustration"><Sprout size={38} /></span>
+                <h3>A new beginning starts here.</h3>
+                <p>Add your first farm and give your growing plans a home.</p>
+                <Link href="/dashboard/farms" className="button button-purple">
+                  <Plus size={17} />Add your first farm
+                </Link>
+              </div>
+            )}
+            <div className="fields-footer">
+              <Check size={15} />
+              <span>{plots.length ? 'A little attention today. A better picture tomorrow.' : 'Your farm, your pace. Start with the basics.'}</span>
+            </div>
+          </section>
         )}
+
+        <WeatherWidget initialDistrict={profile?.district || undefined} />
       </div>
+
+      <div className="overview-bottom">
+        <section className="panel journal-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="eyebrow">THE LITTLE THINGS ADD UP</span>
+              <h2>From your journal</h2>
+            </div>
+            <Link href="/dashboard/daily-log" className="text-link">View journal <ArrowUpRight size={17} /></Link>
+          </div>
+          {logs.length ? (
+            <div className="journal-list">
+              {logs.slice(0, 3).map(log => (
+                <Link href="/dashboard/daily-log" key={log.id} className="journal-row">
+                  <span className={`journal-icon ${log.pest_observed || log.disease_observed ? 'has-alert' : ''}`}>
+                    <NotebookPen size={19} />
+                  </span>
+                  <div>
+                    <strong>{log.notes || 'Observation recorded'}</strong>
+                    <small>
+                      {new Date(log.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} ·{' '}
+                      {log.pest_observed || log.disease_observed
+                        ? 'Needs a closer look'
+                        : log.weather_condition || 'Daily check-in'}
+                    </small>
+                  </div>
+                  <ArrowUpRight size={16} />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="journal-empty">
+              <NotebookPen size={28} />
+              <div>
+                <h3>Every season has a story.</h3>
+                <p>Record your first observation to start yours.</p>
+              </div>
+              <Link href="/dashboard/daily-log" aria-label="Write your first journal entry">
+                <Plus size={23} />
+              </Link>
+            </div>
+          )}
+        </section>
+
+        <section className="assistant-card">
+          <div className="assistant-card-top">
+            <span><Sparkles size={25} /></span>
+            <span className="assistant-label">YOUR GROWING COMPANION</span>
+          </div>
+          <h2>Big question?<br />Small doubt?<br /><em>Let’s talk it through.</em></h2>
+          <p>Put your observations into perspective with your farm assistant.</p>
+          <Link href="/dashboard/ai-chat" className="button button-light">
+            Ask your assistant <ArrowRight size={18} />
+          </Link>
+        </section>
+      </div>
+
+      {/* Adaptive shortcuts depending on persona */}
+      <section className="workspace-shortcuts" aria-label="More tools">
+        {activePersona === 'personal_plants' ? (
+          <>
+            <Link href="/dashboard/daily-log">
+              <span className="shortcut-dot tone-mint">✎</span>
+              <div>
+                <strong>Care journal</strong>
+                <small>Log hydration & fertilizing</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href="/dashboard/ai-video">
+              <span className="shortcut-dot tone-peach">◎</span>
+              <div>
+                <strong>Leaf diagnosis</strong>
+                <small>Scan foliage for deficiencies</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href="/dashboard/ai-chat">
+              <span className="shortcut-dot tone-lilac">✳</span>
+              <div>
+                <strong>Plant assistant</strong>
+                <small>Instant botanical answers</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+          </>
+        ) : activePersona === 'commercial_nursery' ? (
+          <>
+            <Link href="/dashboard/inventory">
+              <span className="shortcut-dot tone-mint">▦</span>
+              <div>
+                <strong>Nursery supplies</strong>
+                <small>{k.inventoryItems} stock items</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href="/dashboard/digital-twin">
+              <span className="shortcut-dot tone-lilac">☵</span>
+              <div>
+                <strong>Greenhouse microclimate</strong>
+                <small>Simulate VPD & light</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href="/dashboard/market">
+              <span className="shortcut-dot tone-peach">↗</span>
+              <div>
+                <strong>Wholesale market</strong>
+                <small>Seedling price trends</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+          </>
+        ) : activePersona === 'animal_husbandry' ? (
+          <>
+            <Link href="/dashboard/livestock">
+              <span className="shortcut-dot tone-lilac">✳</span>
+              <div>
+                <strong>Care for your livestock</strong>
+                <small>{k.totalAnimals} animals recorded</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href="/dashboard/schemes">
+              <span className="shortcut-dot tone-peach">🏛</span>
+              <div>
+                <strong>Dairy & allied schemes</strong>
+                <small>Subsidies & loan support</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href="/dashboard/inventory">
+              <span className="shortcut-dot tone-mint">▦</span>
+              <div>
+                <strong>Feed & medicine supplies</strong>
+                <small>{k.inventoryItems} inventory entries</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link href="/dashboard/market">
+              <span className="shortcut-dot tone-peach">↗</span>
+              <div>
+                <strong>Know your market</strong>
+                <small>Explore mandi prices</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href="/dashboard/livestock">
+              <span className="shortcut-dot tone-lilac">✳</span>
+              <div>
+                <strong>Care for your livestock</strong>
+                <small>{k.totalAnimals} animals recorded</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href="/dashboard/inventory">
+              <span className="shortcut-dot tone-mint">▦</span>
+              <div>
+                <strong>Keep your supplies in view</strong>
+                <small>{k.inventoryItems} inventory entries</small>
+              </div>
+              <ArrowUpRight size={18} />
+            </Link>
+          </>
+        )}
+      </section>
     </div>
   )
 }
+

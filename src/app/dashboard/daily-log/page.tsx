@@ -3,10 +3,30 @@
 import { useState, useRef, useEffect } from 'react'
 import { CalendarPlus, Camera, Loader2, CheckCircle, Sprout, ChevronLeft, ChevronRight, X, Upload, Sparkles, Clock, MapPinned } from 'lucide-react'
 import { FARM_ACTIVITIES } from '@/lib/constants'
-import { submitDailyLog, getPlots, getDailyLogs } from './actions'
+import { createDailyLog, processDailyLog, getPlots, getDailyLogs } from './actions'
+import { StatutoryDisclaimer } from '@/components/StatutoryDisclaimer'
+import { FormattedText } from '@/components/FormattedText'
 import Link from 'next/link'
 
 type ViewMode = 'new' | 'history'
+type PipelineEvent = { id: number; stage: string; status: string; message: string; model: string | null; created_at: string }
+type PipelineSnapshot = { events: PipelineEvent[]; id: string; pipeline_status: string; ai_analysis: string | null; local_embedding_model: string | null; embedding_dimensions: number | null; embedding_preview: string | null }
+
+async function loadPipelineSnapshot(logId: string): Promise<PipelineSnapshot> {
+  const response = await fetch(`/api/daily-logs/${logId}/pipeline`, { cache: 'no-store' })
+  if (!response.ok) throw new Error('Could not read the processing status')
+  return response.json() as Promise<PipelineSnapshot>
+}
+
+async function fileToUpload(file: File) {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read image'))
+    reader.onerror = () => reject(new Error('Could not read image'))
+    reader.readAsDataURL(file)
+  })
+  return { name: file.name, mimeType: file.type, base64: dataUrl.split(',')[1] || '' }
+}
 
 const STEPS = ['Select Plot', 'Environment Data', 'Upload Photos', 'AI Analysis']
 
@@ -27,7 +47,20 @@ export default function DailyLogPage() {
   const [loading, setLoading] = useState(false)
   const [analysis, setAnalysis] = useState('')
   const [done, setDone] = useState(false)
+  const [analysisReady, setAnalysisReady] = useState(false)
+  const [pipelineEvents, setPipelineEvents] = useState<PipelineEvent[]>([])
+  const [storedImages, setStoredImages] = useState<any[]>([])
+  const [embeddingModel, setEmbeddingModel] = useState('')
+  const [embeddingPreview, setEmbeddingPreview] = useState('')
+  const [storedLogId, setStoredLogId] = useState('')
+  const [imagePreviews, setImagePreviews] = useState<string[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const urls = images.map(image => URL.createObjectURL(image))
+    setImagePreviews(urls)
+    return () => urls.forEach(url => URL.revokeObjectURL(url))
+  }, [images])
 
   useEffect(() => {
     async function load() {
@@ -51,8 +84,10 @@ export default function DailyLogPage() {
 
   const handleSubmit = async () => {
     setLoading(true)
+    setPipelineEvents([])
+    let activeLogId: string | null = null
     try {
-      const result = await submitDailyLog({
+      const payload = {
         plotId: selectedPlot?.id || null,
         plotName: selectedPlot?.name || 'Unknown Plot',
         crop: selectedPlot?.current_crop || null,
@@ -66,14 +101,53 @@ export default function DailyLogPage() {
         diseaseObserved: form.diseaseObserved,
         activities: form.activities,
         notes: form.notes,
-      })
-      setAnalysis(result.analysis)
-      setDone(true)
-      // Refresh logs
+      }
+      const encodedImages = await Promise.all(images.map(fileToUpload))
+      const { logId } = await createDailyLog(payload, encodedImages)
+      activeLogId = logId
+      setStoredLogId(logId)
+      const processing = processDailyLog(logId)
+      let current = await loadPipelineSnapshot(logId)
+      setPipelineEvents(current.events)
+      while (current.pipeline_status === 'processing') {
+        await new Promise(resolve => setTimeout(resolve, 700))
+        current = await loadPipelineSnapshot(logId)
+        setPipelineEvents(current.events)
+      }
+      await processing
+      current = await loadPipelineSnapshot(logId)
+      setPipelineEvents(current.events)
+      setAnalysis(current.ai_analysis || 'The observation is saved, but the analysis is unavailable.')
+      setAnalysisReady(current.pipeline_status === 'complete')
+      setEmbeddingModel(current.local_embedding_model || '')
+      setEmbeddingPreview(current.embedding_preview || '')
       const freshLogs = await getDailyLogs()
       setLogs(freshLogs)
-    } catch (err: any) {
-      setAnalysis('Error: ' + (err.message || 'Failed to submit'))
+      const saved = (freshLogs as any[]).find(log => log.id === logId)
+      setStoredImages(saved?.images || [])
+      setDone(true)
+    } catch (err: unknown) {
+      setAnalysis('The observation may be saved, but processing did not finish. Check Ollama and the Gemini key, then review the pipeline events.')
+      if (err instanceof Error) setPipelineEvents(events => [...events, { id: Date.now(), stage: 'pipeline', status: 'failed', message: err.message, model: null, created_at: new Date().toISOString() }])
+      if (activeLogId) {
+        try {
+          let current = await loadPipelineSnapshot(activeLogId)
+          const deadline = Date.now() + 180_000
+          while (current.pipeline_status === 'processing' && Date.now() < deadline) {
+            setPipelineEvents(current.events)
+            await new Promise(resolve => setTimeout(resolve, 700))
+            current = await loadPipelineSnapshot(activeLogId)
+          }
+          setPipelineEvents(current.events)
+          const freshLogs = await getDailyLogs()
+          setLogs(freshLogs)
+          setStoredImages(((freshLogs as any[]).find(log => log.id === activeLogId)?.images) || [])
+          setAnalysis(current.ai_analysis || 'Your observation and images are stored. Some AI processing steps could not complete.')
+          setEmbeddingModel(current.local_embedding_model || '')
+          setEmbeddingPreview(current.embedding_preview || '')
+        } catch { /* preserve the error summary if the database is also unavailable */ }
+      }
+      setDone(true)
     } finally {
       setLoading(false)
     }
@@ -86,8 +160,16 @@ export default function DailyLogPage() {
 
   const resetForm = () => {
     setStep(0); setDone(false); setAnalysis(''); setSelectedPlot(null)
+    setPipelineEvents([]); setStoredImages([]); setEmbeddingModel(''); setEmbeddingPreview(''); setStoredLogId('')
     setForm({ moisture: '', weather: 'Sunny', temperature: '', humidity: '', rainfall: '', pestObserved: false, diseaseObserved: false, activities: [], notes: '' })
     setImages([])
+  }
+
+  const loadDemoImage = async () => {
+    const response = await fetch('/demo/melograno-malattia.jpg')
+    if (!response.ok) return
+    const file = new File([await response.blob()], 'melograno-malattia.jpg', { type: 'image/jpeg' })
+    setImages(current => [...current.filter(image => image.name !== file.name), file].slice(0, 5))
   }
 
   if (plotsLoading) {
@@ -104,9 +186,9 @@ export default function DailyLogPage() {
         <div>
           <h1 className="text-4xl font-black tracking-tighter text-white flex items-center gap-4">
             <CalendarPlus className="w-10 h-10 text-emerald-400" />
-            Daily Log
+            Field journal
           </h1>
-          <p className="text-slate-400 mt-2 text-lg font-light">Record field observations — AI analyzes and embeds into vector database.</p>
+          <p className="text-slate-400 mt-2 text-lg font-light">Capture the everyday. Keep your observations, field work, and crop insights together.</p>
         </div>
         <div className="flex gap-2 bg-white/[0.03] p-1 rounded-xl border border-white/[0.08]">
           <button onClick={() => setView('new')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${view === 'new' ? 'bg-emerald-500/20 text-emerald-400' : 'text-slate-400 hover:text-white'}`}>
@@ -117,6 +199,8 @@ export default function DailyLogPage() {
           </button>
         </div>
       </header>
+
+      <StatutoryDisclaimer domain="general" compact />
 
       {view === 'history' ? (
         /* Log History */
@@ -154,12 +238,17 @@ export default function DailyLogPage() {
                   </div>
                 )}
                 {log.notes && <p className="text-sm text-slate-300 mb-3">{log.notes}</p>}
+                {(log.images || []).map((image: any) => <article key={image.id} className="grid sm:grid-cols-[7rem_1fr] gap-3 border-t border-white/[0.08] py-3">
+                  <img src={`/api/daily-log-images/${image.id}`} alt={image.name} className="w-full aspect-square object-cover rounded-xl" loading="lazy" />
+                  <div className="min-w-0"><p className="text-xs text-slate-400">{image.name} · {image.model || 'awaiting description'}</p>{image.description && <FormattedText className="text-sm text-slate-300 mt-2" text={image.description} />}</div>
+                </article>)}
+                {log.local_embedding_model && <details className="text-xs text-slate-500 mt-2"><summary className="cursor-pointer">Search vector stored · {log.local_embedding_model} ({log.embedding_dimensions} dimensions)</summary><code className="block mt-2 break-all">{log.embedding_preview}…</code></details>}
                 {log.ai_analysis && (
                   <details className="group">
                     <summary className="text-xs font-semibold text-emerald-500 cursor-pointer hover:text-emerald-400">
                       <Sparkles className="w-3 h-3 inline mr-1" />AI Analysis
                     </summary>
-                    <pre className="mt-2 text-xs text-slate-400 whitespace-pre-wrap font-sans bg-black/20 rounded-xl p-4">{log.ai_analysis}</pre>
+                    <FormattedText className="ai-analysis-text mt-2 text-sm text-slate-400 bg-black/20 rounded-xl p-4" text={log.ai_analysis} />
                   </details>
                 )}
               </div>
@@ -293,14 +382,14 @@ export default function DailyLogPage() {
                     <div onClick={() => fileRef.current?.click()} className="border-2 border-dashed border-white/[0.1] hover:border-emerald-500/30 rounded-2xl p-12 text-center cursor-pointer transition-all">
                       <Upload className="w-12 h-12 text-slate-500 mx-auto mb-4" />
                       <p className="text-slate-300 font-medium">Drop crop images here or click to browse</p>
-                      <p className="text-xs text-slate-500 mt-2">Max 5 images • JPG, PNG, WebP</p>
-                      <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={e => { const files = Array.from(e.target.files || []).slice(0, 5); setImages(files) }} />
+                      <p className="text-xs text-slate-500 mt-2">Max 5 images • JPG, PNG, WebP • 2 MB each</p>
+                      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={e => { const files = Array.from(e.target.files || []).slice(0, 5); setImages(files) }} />
                     </div>
                     {images.length > 0 && (
                       <div className="grid grid-cols-5 gap-3 mt-4">
                         {images.map((img, i) => (
                           <div key={i} className="relative group rounded-xl overflow-hidden aspect-square bg-black/30">
-                            <img src={URL.createObjectURL(img)} alt="" className="w-full h-full object-cover" />
+                            {imagePreviews[i] && <img src={imagePreviews[i]} alt={`Selected farm image ${i + 1}`} className="w-full h-full object-cover" />}
                             <button onClick={() => setImages(imgs => imgs.filter((_, j) => j !== i))} className="absolute top-1 right-1 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                               <X className="w-3 h-3 text-white" />
                             </button>
@@ -308,6 +397,7 @@ export default function DailyLogPage() {
                         ))}
                       </div>
                     )}
+                    <button type="button" onClick={loadDemoImage} className="btn-ghost mt-4">Use provided pomegranate leaf demo</button>
                     <p className="text-xs text-slate-500 mt-4 flex items-center gap-1">
                       <Camera className="w-3 h-3" />
                       Images will be analyzed by Gemini Vision AI for pest & disease detection
@@ -320,19 +410,39 @@ export default function DailyLogPage() {
                     {loading ? (
                       <div className="flex flex-col items-center justify-center py-16 gap-4">
                         <Loader2 className="w-12 h-12 text-emerald-400 animate-spin" />
-                        <p className="text-white font-semibold text-lg">Analyzing with Gemini AI...</p>
-                        <p className="text-slate-500 text-sm">Generating embeddings → Storing in pgvector</p>
+                        <p className="text-white font-semibold text-lg">Processing field log</p>
+                        <p className="text-slate-500 text-sm">Gemini vision → farm analysis → local embeddings → PostgreSQL</p>
+                        <ol aria-live="polite" className="w-full max-w-2xl space-y-2 mt-3 text-left">
+                          {pipelineEvents.map(event => <li key={event.id} className="rounded-xl border border-white/[0.08] bg-black/20 px-4 py-3 text-sm">
+                            <span className={event.status === 'failed' ? 'text-red-400' : event.status === 'complete' ? 'text-emerald-400' : 'text-amber-300'}>{event.stage}</span>
+                            <span className="text-slate-300"> · {event.message}</span>
+                            {event.model && <span className="block text-xs text-slate-500 mt-1">{event.model}</span>}
+                          </li>)}
+                        </ol>
                       </div>
                     ) : done ? (
                       <div>
                         <div className="flex items-center gap-3 mb-6">
                           <CheckCircle className="w-8 h-8 text-emerald-400" />
-                          <h2 className="text-xl font-bold text-white">Analysis Complete</h2>
+                          <h2 className="text-xl font-bold text-white">{analysisReady ? 'Analysis Complete' : 'Observation Saved'}</h2>
                           <Sparkles className="w-5 h-5 text-emerald-400" />
                         </div>
                         <div className="bg-black/30 border border-emerald-500/20 rounded-2xl p-6 mb-6">
-                          <pre className="whitespace-pre-wrap text-sm text-slate-300 leading-relaxed font-sans">{analysis}</pre>
+                          <FormattedText className="analysis-result text-sm text-slate-300" text={analysis} />
                         </div>
+                        <section className="rounded-2xl border border-white/[0.08] bg-black/20 p-5 mb-6">
+                          <h3 className="font-semibold text-white mb-3">Stored in the farm knowledge base</h3>
+                          <p className="text-sm text-slate-400 mb-3">PostgreSQL journal record · {embeddingModel ? `768-dimension vector via ${embeddingModel}` : 'embedding unavailable'}</p>
+                          {storedLogId && <p className="text-xs text-slate-500 mb-3">Record ID · {storedLogId}</p>}
+                          {embeddingPreview && <details className="text-xs text-slate-400 mb-4"><summary className="cursor-pointer text-emerald-400">Inspect stored vector sample (first values)</summary><code className="block mt-2 break-all rounded-lg bg-black/30 p-3">{embeddingPreview}…</code></details>}
+                          <ol className="space-y-2 text-sm text-slate-400 mb-4">
+                            {pipelineEvents.map(event => <li key={event.id}><span className="text-emerald-400">{event.stage}</span> — {event.message}{event.model ? ` (${event.model})` : ''}</li>)}
+                          </ol>
+                          {storedImages.map((image: any) => <article key={image.id} className="grid sm:grid-cols-[9rem_1fr] gap-4 border-t border-white/[0.08] py-4">
+                            <img src={`/api/daily-log-images/${image.id}`} alt={image.name} className="w-full aspect-square object-cover rounded-xl" />
+                            <div className="min-w-0"><p className="text-white text-sm font-medium">{image.name}</p><p className="text-xs text-emerald-400 mt-1">Description · {image.model || 'pending'}</p><FormattedText className="text-sm text-slate-400 mt-2" text={image.description || 'No image description stored.'} /></div>
+                          </article>)}
+                        </section>
                         <div className="flex gap-3">
                           <Link href="/dashboard" className="btn-primary">Return to Dashboard</Link>
                           <button onClick={resetForm} className="btn-ghost">Log Another</button>

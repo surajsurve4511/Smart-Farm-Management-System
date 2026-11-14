@@ -1,0 +1,32 @@
+import { test, expect } from '@playwright/test'
+
+test('settings verifies a real local Ollama embedding and refreshes status', async ({ page }) => {
+  test.skip(process.env.RUN_OLLAMA_UI !== '1', 'Requires the locally installed embedding model')
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await page.goto('/login')
+  await page.getByText('Just exploring? Try the demo account').click()
+  await page.getByRole('button', { name: 'Use demo credentials' }).click()
+  await expect(page.getByLabel('Email address')).toHaveValue('farmer@smartfarm.in')
+  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('password123')
+  await page.getByRole('button', { name: 'Back to my farm' }).click()
+  await expect(page).toHaveURL('/dashboard')
+  await page.goto('/dashboard/settings')
+  await expect(page).toHaveURL('/dashboard/settings')
+  await expect(page).toHaveTitle('Dashboard | Smart Farm OS')
+  await page.getByRole('button', { name: 'API Status' }).click()
+  await expect(page.getByRole('heading', { name: 'System Status' })).toBeVisible()
+  const row = page.getByText('Ollama · nomic-embed-text:v1.5').locator('../..')
+  await expect(row.getByText('Connected', { exact: true })).toBeVisible({ timeout: 60_000 })
+  const refreshed = page.waitForResponse(response => response.url().includes('/dashboard/settings') && response.request().method() === 'POST' && response.ok())
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await refreshed
+  await expect(row.getByText('Connected', { exact: true })).toBeVisible()
+  await page.screenshot({ path: '/tmp/farm-ollama-settings.png', fullPage: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(row.getByText('Connected', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: '/tmp/farm-ollama-settings-mobile.png', fullPage: true })
+  expect(errors).toEqual([])
+})

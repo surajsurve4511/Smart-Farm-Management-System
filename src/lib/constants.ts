@@ -143,7 +143,6 @@ export const API_ENDPOINTS = {
 // Gemini models
 export const GEMINI_MODELS = {
   CHAT: 'gemini-2.5-flash',
-  EMBEDDING: 'text-embedding-004',
   VISION: 'gemini-2.5-flash',
 } as const
 

@@ -1,26 +1,58 @@
-import { createClient } from '@/lib/supabase/server'
+import { getCurrentUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
-import { Sidebar } from '@/components/Sidebar'
+import { DashboardShell } from '@/components/DashboardShell'
+import { query } from '@/lib/db'
+import type { OperationalPersona } from '@/lib/navigation'
 
 export const metadata = { title: 'Dashboard | Smart Farm OS' }
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient()
-  let userEmail = 'Farmer'
-  try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) redirect('/login')
-    userEmail = user.email || 'Farmer'
-  } catch {
-    // Auth check failed — allow rendering with default
+  const user = await getCurrentUser()
+  if (!user) {
+    redirect('/login')
   }
+
+  // Load user onboarding and persona status
+  let persona: OperationalPersona = 'broadacre_crops'
+  let enabledModules: string[] | undefined = undefined
+
+  try {
+    const userRes = await query(
+      'SELECT onboarding_completed, active_persona FROM public.users WHERE id = $1',
+      [user.id]
+    )
+    const userData = userRes.rows[0]
+    if (userData) {
+      if (!userData.onboarding_completed) {
+        redirect('/onboarding')
+      }
+      if (userData.active_persona) {
+        persona = userData.active_persona as OperationalPersona
+      }
+    }
+
+    const settingsRes = await query(
+      'SELECT enabled_modules FROM public.tenant_persona_settings WHERE user_id = $1',
+      [user.id]
+    )
+    if (settingsRes.rowCount && settingsRes.rowCount > 0) {
+      const raw = settingsRes.rows[0].enabled_modules
+      if (Array.isArray(raw)) enabledModules = raw
+    }
+  } catch (err) {
+    // If table not yet migrated or during tests without onboarding, fallback gracefully
+    if ((err as any)?.digest?.includes('NEXT_REDIRECT')) throw err
+  }
+
+  const userEmail = user.fullName || user.email || 'Farmer'
+
   return (
-    <div className="min-h-screen flex" style={{ backgroundColor: 'var(--color-bg-primary)', color: 'var(--color-text-body)' }}>
-      <div className="bg-mesh" />
-      <Sidebar userEmail={userEmail} />
-      <main className="flex-1 ml-72 p-10 relative z-10">
-        <div className="max-w-[1600px] mx-auto">{children}</div>
-      </main>
-    </div>
+    <DashboardShell
+      userEmail={userEmail}
+      persona={persona}
+      enabledModules={enabledModules}
+    >
+      {children}
+    </DashboardShell>
   )
 }

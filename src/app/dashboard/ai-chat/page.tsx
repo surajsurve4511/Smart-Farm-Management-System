@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Bot, Send, Loader2, MessageSquare, Plus, ChevronDown, Database, Trash2, Zap, CheckCircle2 } from 'lucide-react'
 import { askAgronomist, getChatSessions, getChatMessages, createChatSession, deleteChatSession } from './actions'
+import { StatutoryDisclaimer } from '@/components/StatutoryDisclaimer'
 
 interface Message {
   role: 'user' | 'assistant'
@@ -12,8 +13,34 @@ interface Message {
 
 const WELCOME_MSG: Message = {
   role: 'assistant',
-  content: 'Namaste! 🙏 I am your Autonomous Farm CEO powered by Gemini 2.5 Flash.\n\nI manage your cyber-physical ecosystem, from Digital Twins to Swarm Robotics. If I detect an issue, I can dispatch physical nano-bots and drones to resolve it automatically.\n\nReport any farm issues, and I will take action.',
+  content: 'Namaste! I’m your farm assistant.\n\nTell me what’s happening in your fields, ask about a crop, or work through your next growing decision. I can use your field notes to help put things in perspective.\n\nWhat would you like to explore today?',
   sources: [],
+}
+
+const ALLOWED_SWARM_TASKS = ['laser_weeding', 'micro_spray', 'soil_sampling', 'canopy_pruning']
+const ALLOWED_SIMULATION_SCENARIOS = ['nano_fertilizer', 'drought_resilience', 'pest_propagation']
+
+function parseActionPayload(content: string) {
+  if (!content) return null
+  const match = content.match(/\[ACTION:\s*(\{[\s\S]*?\})\s*\]\s*$/)
+  if (!match) return null
+  try {
+    const parsed = JSON.parse(match[1])
+    if (parsed.type === 'dispatch_swarm' && ALLOWED_SWARM_TASKS.includes(parsed.task)) {
+      return parsed
+    }
+    if (parsed.type === 'run_simulation' && ALLOWED_SIMULATION_SCENARIOS.includes(parsed.scenario)) {
+      return parsed
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function stripActionPayload(content: string) {
+  if (!content) return ''
+  return content.replace(/\[ACTION:[\s\S]*?\]\s*$/, '').trim()
 }
 
 export default function AIChatPage() {
@@ -152,47 +179,49 @@ export default function AIChatPage() {
             <Bot className="w-5 h-5 text-emerald-400" />
           </div>
           <div>
-            <h2 className="font-bold text-white">AI Agronomist</h2>
+            <h2 className="font-bold text-white">Farm assistant</h2>
             <p className="text-[10px] text-emerald-500 uppercase tracking-widest font-semibold">Gemini 2.5 Flash</p>
           </div>
           <div className="ml-auto flex items-center gap-2 px-3 py-1 bg-cyan-500/10 border border-cyan-500/20 rounded-full">
             <Database className="w-3 h-3 text-cyan-400" />
-            <span className="text-[10px] font-semibold text-cyan-400 uppercase tracking-wider">pgvector Linked</span>
+            <span className="text-[10px] font-semibold text-cyan-400 uppercase tracking-wider">Your farm context</span>
           </div>
         </div>
 
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-6">
-          {messages.map((msg, i) => (
-            <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              {msg.role === 'assistant' && (
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center mr-3 shrink-0 mt-1">
-                  <Bot className="w-4 h-4 text-emerald-400" />
-                </div>
-              )}
-              <div className={`max-w-[70%]`}>
-                <div className={`rounded-2xl px-5 py-4 ${
-                  msg.role === 'user'
-                    ? 'bg-emerald-500 text-black rounded-br-md'
-                    : 'bg-white/[0.04] border border-white/[0.06] text-slate-300'
-                }`}>
-                  <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
-                    {msg.content.replace(/\[ACTION:.*?\]$/, '')}
-                  </pre>
-                  {msg.role === 'assistant' && msg.content.match(/\[ACTION:(.*?)\]$/) && (
-                    <div className="mt-4 p-4 bg-purple-500/10 border border-purple-500/30 rounded-xl">
-                      <p className="text-xs font-bold text-purple-400 uppercase tracking-widest mb-2 flex items-center gap-2">
-                        <Zap className="w-4 h-4" /> Recommended CEO Action
-                      </p>
-                      <pre className="text-xs text-slate-300 bg-black/40 p-2 rounded-lg overflow-x-auto">
-                        {JSON.stringify(JSON.parse(msg.content.match(/\[ACTION:(.*?)\]$/)?.[1] || '{}'), null, 2)}
-                      </pre>
-                      <button className="mt-3 w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 px-4 rounded-lg text-sm shadow-[0_0_15px_rgba(168,85,247,0.4)] transition-all flex items-center justify-center gap-2">
-                        <CheckCircle2 className="w-4 h-4" /> Authorize & Dispatch
-                      </button>
-                    </div>
-                  )}
-                </div>
+          {messages.map((msg, i) => {
+            const actionPayload = msg.role === 'assistant' ? parseActionPayload(msg.content) : null
+            return (
+              <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                {msg.role === 'assistant' && (
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center mr-3 shrink-0 mt-1">
+                    <Bot className="w-4 h-4 text-emerald-400" />
+                  </div>
+                )}
+                <div className={`max-w-[70%]`}>
+                  <div className={`rounded-2xl px-5 py-4 ${
+                    msg.role === 'user'
+                      ? 'bg-emerald-500 text-black rounded-br-md'
+                      : 'bg-white/[0.04] border border-white/[0.06] text-slate-300'
+                  }`}>
+                    <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
+                      {stripActionPayload(msg.content)}
+                    </pre>
+                    {actionPayload && (
+                      <div className="mt-4 p-4 bg-purple-500/10 border border-purple-500/30 rounded-xl">
+                        <p className="text-xs font-bold text-purple-400 uppercase tracking-widest mb-2 flex items-center gap-2">
+                          <Zap className="w-4 h-4" /> Recommended CEO Action
+                        </p>
+                        <pre className="text-xs text-slate-300 bg-black/40 p-2 rounded-lg overflow-x-auto">
+                          {JSON.stringify(actionPayload, null, 2)}
+                        </pre>
+                        <button className="mt-3 w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 px-4 rounded-lg text-sm shadow-[0_0_15px_rgba(168,85,247,0.4)] transition-all flex items-center justify-center gap-2">
+                          <CheckCircle2 className="w-4 h-4" /> Authorize & Dispatch
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
                 {/* RAG Sources */}
                 {msg.role === 'assistant' && msg.sources && msg.sources.length > 0 && (
@@ -221,7 +250,8 @@ export default function AIChatPage() {
                 )}
               </div>
             </div>
-          ))}
+          )
+        })}
 
           {loading && (
             <div className="flex items-start gap-3">
@@ -230,13 +260,16 @@ export default function AIChatPage() {
               </div>
               <div className="bg-white/[0.04] border border-white/[0.06] rounded-2xl px-5 py-4 flex items-center gap-3">
                 <Loader2 className="w-4 h-4 text-emerald-400 animate-spin" />
-                <span className="text-sm text-slate-400">Mining pgvector context...</span>
+                <span className="text-sm text-slate-400">Looking through your farm notes...</span>
               </div>
             </div>
           )}
         </div>
 
-        {/* Input Bar */}
+        {/* Statutory Disclaimer & Input Bar */}
+        <div className="px-4 pt-2">
+          <StatutoryDisclaimer domain="agronomy" compact />
+        </div>
         <div className="p-4 border-t border-white/[0.06]">
           <div className="flex gap-3">
             <input

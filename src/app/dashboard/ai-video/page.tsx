@@ -117,12 +117,10 @@ export default function AIVideoPage() {
   return (
     <div className="space-y-8 animate-fade-in-up">
       <header>
-        <h1 className="text-4xl font-black tracking-tighter text-white flex items-center gap-4">
-          <Video className="w-10 h-10 text-purple-400" />
-          AI Video Diagnosis
-        </h1>
-        <p className="text-slate-400 mt-2 text-lg font-light">
-          Real-time crop diagnosis via Gemini Vision. Show your crops on camera for instant AI analysis.
+        <p className="eyebrow">REAL-TIME MULTIMODAL VISION</p>
+        <h1>AI Video Diagnosis<span className="purple-text">.</span></h1>
+        <p style={{ maxWidth: 660, lineHeight: 1.8, fontSize: 13, color: 'var(--muted)' }}>
+          Real-time crop diagnosis via Gemini Vision. Point your camera at foliage, soil, or fruit for live analysis and treatment steps.
         </p>
       </header>
 
@@ -132,7 +130,7 @@ export default function AIVideoPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Video Feed */}
         <div className="lg:col-span-2">
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl relative">
+          <div className="panel overflow-hidden relative">
             {/* Video Area */}
             <div className="aspect-video bg-black relative flex items-center justify-center">
               {isCallActive ? (
@@ -147,11 +145,11 @@ export default function AIVideoPage() {
                   {!isVideoOn && (
                     <div className="flex flex-col items-center gap-4">
                       <VideoOff className="w-16 h-16 text-slate-600" />
-                      <p className="text-slate-500 font-medium">Camera Off</p>
+                      <p className="text-slate-400 font-medium">Camera Off</p>
                     </div>
                   )}
                   {/* AI Overlay */}
-                  <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
+                  <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-black/60 backdrop-blur-md rounded-full">
                       <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
                       <span className="text-xs font-semibold text-white">LIVE</span>
@@ -171,37 +169,37 @@ export default function AIVideoPage() {
                   </div>
                 </>
               ) : (
-                <div className="flex flex-col items-center gap-6">
-                  <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-purple-500 to-cyan-600 flex items-center justify-center shadow-[0_0_40px_rgba(168,85,247,0.3)]">
-                    <Camera className="w-12 h-12 text-white" />
+                <div className="flex flex-col items-center gap-4 text-center p-6">
+                  <div className="w-20 h-20 rounded-3xl bg-purple-950/60 border border-purple-800/40 text-purple-400 flex items-center justify-center">
+                    <Camera className="w-10 h-10" />
                   </div>
-                  <div className="text-center">
+                  <div>
                     <p className="text-white font-semibold text-lg">Start AI Video Diagnosis</p>
-                    <p className="text-slate-500 text-sm mt-1">Point your camera at your crops for real-time analysis</p>
+                    <p className="text-slate-400 text-sm mt-1">Point your camera at your crops for real-time analysis</p>
                   </div>
                 </div>
               )}
             </div>
 
             {/* Controls Bar */}
-            <div className="p-6 bg-black/30 border-t border-white/[0.05] flex items-center justify-center gap-4">
+            <div className="p-4 sm:p-5 farm-inset border-t border-[var(--line)] flex items-center justify-center gap-4">
               {isCallActive ? (
                 <>
-                  <button onClick={toggleMic} className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all ${isMicOn ? 'bg-white/[0.08] hover:bg-white/[0.12] text-white' : 'bg-red-500/20 border border-red-500/30 text-red-400'}`}>
-                    {isMicOn ? <Mic className="w-6 h-6" /> : <MicOff className="w-6 h-6" />}
+                  <button onClick={toggleMic} className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all ${isMicOn ? 'btn-secondary' : 'bg-red-500/20 border border-red-500/30 text-red-500'}`} title={isMicOn ? 'Mute' : 'Unmute'}>
+                    {isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
                   </button>
-                  <button onClick={toggleVideo} className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all ${isVideoOn ? 'bg-white/[0.08] hover:bg-white/[0.12] text-white' : 'bg-red-500/20 border border-red-500/30 text-red-400'}`}>
-                    {isVideoOn ? <Video className="w-6 h-6" /> : <VideoOff className="w-6 h-6" />}
+                  <button onClick={toggleVideo} className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all ${isVideoOn ? 'btn-secondary' : 'bg-red-500/20 border border-red-500/30 text-red-500'}`} title={isVideoOn ? 'Turn camera off' : 'Turn camera on'}>
+                    {isVideoOn ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
                   </button>
-                  <button onClick={captureManually} disabled={isAnalyzing} className="w-14 h-14 rounded-2xl bg-purple-500/20 border border-purple-500/30 text-purple-400 hover:bg-purple-500/30 flex items-center justify-center transition-all disabled:opacity-50">
-                    <Camera className="w-6 h-6" />
+                  <button onClick={captureManually} disabled={isAnalyzing} className="btn-primary w-12 h-12 rounded-xl p-0" title="Capture and analyze frame now">
+                    <Camera className="w-5 h-5" />
                   </button>
-                  <button onClick={endCall} className="w-14 h-14 rounded-2xl bg-red-500 hover:bg-red-400 text-white flex items-center justify-center transition-all shadow-[0_0_20px_rgba(239,68,68,0.3)]">
-                    <PhoneOff className="w-6 h-6" />
+                  <button onClick={endCall} className="w-12 h-12 rounded-xl bg-red-600 hover:bg-red-500 text-white flex items-center justify-center transition-all cursor-pointer shadow-sm" title="End call">
+                    <PhoneOff className="w-5 h-5" />
                   </button>
                 </>
               ) : (
-                <button onClick={startCall} disabled={isConnecting} className="px-8 py-4 bg-gradient-to-r from-purple-500 to-cyan-500 hover:from-purple-400 hover:to-cyan-400 text-white font-bold rounded-2xl transition-all shadow-[0_0_30px_rgba(168,85,247,0.3)] flex items-center gap-3 disabled:opacity-50">
+                <button onClick={startCall} disabled={isConnecting} className="button button-purple text-sm px-6 py-3 flex items-center gap-3">
                   {isConnecting ? (
                     <><Loader2 className="w-5 h-5 animate-spin" />Connecting...</>
                   ) : (
@@ -214,15 +212,15 @@ export default function AIVideoPage() {
         </div>
 
         {/* AI Transcript Panel */}
-        <div className="bg-gradient-to-b from-purple-950/40 to-black border border-purple-900/30 rounded-3xl p-6 shadow-2xl flex flex-col">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center">
-              <Bot className="w-6 h-6 text-purple-400" />
+        <div className="panel p-6 flex flex-col h-full">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-[var(--line)]">
+            <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-950/40 text-purple-600 dark:text-purple-300 flex items-center justify-center">
+              <Bot className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-white">AI Analysis Feed</h3>
-              <p className="text-xs text-purple-400 uppercase tracking-widest font-semibold">
-                {isCallActive ? 'Streaming' : 'Standby'}
+              <h3 className="font-bold">AI Analysis Feed</h3>
+              <p className="eyebrow" style={{ color: isCallActive ? 'var(--purple)' : 'var(--muted)' }}>
+                {isCallActive ? 'Streaming Live' : 'Standby'}
               </p>
             </div>
           </div>
@@ -230,15 +228,15 @@ export default function AIVideoPage() {
           <div className="flex-1 space-y-3 overflow-y-auto max-h-[400px]">
             {aiTranscript.length > 0 ? (
               aiTranscript.map((msg, i) => (
-                <div key={i} className="bg-black/40 border border-purple-500/10 rounded-2xl p-4 text-sm text-slate-300 leading-relaxed animate-fade-in">
-                  <p className="text-[10px] text-purple-500/50 mb-1">Analysis #{i + 1}</p>
-                  {msg}
+                <div key={i} className="farm-inset p-4 rounded-xl text-sm leading-relaxed animate-fade-in">
+                  <p className="eyebrow mb-1">Analysis #{i + 1}</p>
+                  <p>{msg}</p>
                 </div>
               ))
             ) : (
-              <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
-                <AlertCircle className="w-10 h-10 text-slate-600" />
-                <p className="text-slate-500 text-sm">
+              <div className="flex flex-col items-center justify-center h-full gap-3 text-center py-12">
+                <AlertCircle className="w-8 h-8" style={{ color: 'var(--muted)' }} />
+                <p className="text-sm" style={{ color: 'var(--muted)' }}>
                   Start a video call to receive real-time AI crop analysis
                 </p>
               </div>
@@ -246,9 +244,9 @@ export default function AIVideoPage() {
           </div>
 
           {/* How It Works */}
-          <div className="mt-6 bg-black/30 border border-white/[0.05] rounded-2xl p-4">
-            <p className="text-[10px] font-bold text-purple-500/70 uppercase tracking-[0.2em] mb-3">How It Works</p>
-            <div className="space-y-2 text-xs text-slate-500">
+          <div className="mt-6 farm-inset p-4 rounded-xl">
+            <p className="eyebrow mb-2">How It Works</p>
+            <div className="space-y-1.5 text-xs" style={{ color: 'var(--muted)' }}>
               <p>📷 Camera captures frames every 5 seconds</p>
               <p>🧠 Gemini Vision API analyzes each frame</p>
               <p>🌿 AI identifies diseases, pests, nutrient deficiencies</p>

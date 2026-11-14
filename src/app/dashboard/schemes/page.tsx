@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Landmark, Loader2, ExternalLink, CheckCircle, XCircle, Shield } from 'lucide-react'
+import { Landmark, ExternalLink, CheckCircle, XCircle } from 'lucide-react'
 import { SCHEME_CATEGORIES } from '@/lib/constants'
 import { getSchemes } from './actions'
 
@@ -22,30 +22,61 @@ export default function SchemesPage() {
 
   const TYPE_COLORS: Record<string, string> = {
     subsidy: 'emerald', loan: 'blue', insurance: 'purple',
-    training: 'cyan', equipment: 'amber', market_access: 'green',
+    training: 'cyan', equipment: 'amber', market_access: 'emerald',
   }
 
-  if (loading) return <div className="flex items-center justify-center py-32"><Loader2 className="w-8 h-8 text-emerald-400 animate-spin" /></div>
+  if (loading) {
+    return (
+      <div className="space-y-6 animate-fade-in-up">
+        <div className="skeleton h-12 w-1/3 rounded-xl" />
+        <div className="flex gap-2">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="skeleton h-9 w-24 rounded-xl" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="skeleton h-48 rounded-2xl" />
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-8 animate-fade-in-up">
       <header>
-        <h1 className="text-4xl font-black tracking-tighter text-white flex items-center gap-4">
-          <Landmark className="w-10 h-10 text-emerald-400" />
-          Government & Private Schemes
-        </h1>
-        <p className="text-slate-400 mt-2 text-lg font-light">AI-matched schemes based on your farmer profile. Eligibility auto-checked.</p>
+        <p className="eyebrow">GOVERNMENT &amp; INSTITUTIONAL SUPPORT</p>
+        <h1>Government &amp; Private Schemes<span className="purple-text">.</span></h1>
+        <p style={{ maxWidth: 660, lineHeight: 1.8, fontSize: 13, color: 'var(--muted)' }}>
+          AI-matched agricultural subsidies, credit programs, and allied sector schemes calibrated to your landholding and crops.
+        </p>
       </header>
 
       {/* Filters */}
       <div className="flex gap-2 flex-wrap">
-        <button onClick={() => setFilter('all')} className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${filter === 'all' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-white/[0.03] text-slate-400 border border-white/[0.06] hover:bg-white/[0.06]'}`}>
+        <button 
+          onClick={() => setFilter('all')} 
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            filter === 'all' 
+              ? 'bg-[var(--purple)] text-white shadow-sm' 
+              : 'farm-card hover:border-[var(--color-border-hover)]'
+          }`}
+        >
           All ({schemes.length})
         </button>
         {SCHEME_CATEGORIES.map((c: any) => {
           const count = schemes.filter(s => s.category === c.value).length
           return (
-            <button key={c.value} onClick={() => setFilter(c.value)} className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${filter === c.value ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-white/[0.03] text-slate-400 border border-white/[0.06] hover:bg-white/[0.06]'}`}>
+            <button 
+              key={c.value} 
+              onClick={() => setFilter(c.value)} 
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                filter === c.value 
+                  ? 'bg-[var(--purple)] text-white shadow-sm' 
+                  : 'farm-card hover:border-[var(--color-border-hover)]'
+              }`}
+            >
               {c.label} ({count})
             </button>
           )
@@ -54,45 +85,49 @@ export default function SchemesPage() {
 
       {/* Scheme Cards */}
       {filtered.length === 0 ? (
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-16 text-center shadow-2xl">
-          <Landmark className="w-16 h-16 text-slate-600 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-white mb-2">No schemes found</h2>
-          <p className="text-slate-400">Try a different category filter.</p>
+        <div className="workspace-empty py-16">
+          <div className="w-16 h-16 rounded-2xl bg-purple-100 dark:bg-purple-950/40 text-purple-600 dark:text-purple-300 flex items-center justify-center mb-3">
+            <Landmark className="w-8 h-8" />
+          </div>
+          <h2 className="text-xl font-bold">No schemes found</h2>
+          <p>Try selecting a different category filter or clear your selection.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 stagger-children">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {filtered.map((scheme: any) => (
-            <div key={scheme.id} className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-2xl p-6 shadow-lg hover:border-emerald-500/20 transition-all group">
-              <div className="flex items-start justify-between mb-3">
-                <div>
-                  <h3 className="text-lg font-bold text-white">{scheme.title}</h3>
-                  <p className="text-xs text-slate-500">{scheme.provider}</p>
-                </div>
-                <div className="flex gap-2">
-                  <span className={`badge badge-${TYPE_COLORS[scheme.category] || 'emerald'}`}>
-                    {scheme.category?.replace('_', ' ')}
-                  </span>
-                  {scheme.is_eligible !== undefined && (
-                    <span className={`badge ${scheme.is_eligible ? 'badge-emerald' : 'badge-red'}`}>
-                      {scheme.is_eligible ? (
-                        <><CheckCircle className="w-3 h-3 inline mr-1" />Eligible</>
-                      ) : (
-                        <><XCircle className="w-3 h-3 inline mr-1" />Not Eligible</>
-                      )}
+            <div key={scheme.id} className="farm-card p-6 flex flex-col justify-between transition-all group">
+              <div>
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div>
+                    <h3 className="text-base font-bold">{scheme.title}</h3>
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>{scheme.provider}</p>
+                  </div>
+                  <div className="flex gap-1.5 shrink-0 flex-wrap justify-end">
+                    <span className={`badge badge-${TYPE_COLORS[scheme.category] || 'emerald'}`}>
+                      {scheme.category?.replace('_', ' ')}
                     </span>
-                  )}
+                    {scheme.is_eligible !== undefined && (
+                      <span className={`badge ${scheme.is_eligible ? 'badge-emerald' : 'badge-red'}`}>
+                        {scheme.is_eligible ? (
+                          <><CheckCircle className="w-3 h-3 inline mr-1" />Eligible</>
+                        ) : (
+                          <><XCircle className="w-3 h-3 inline mr-1" />Not Eligible</>
+                        )}
+                      </span>
+                    )}
+                  </div>
                 </div>
+
+                <p className="text-sm leading-relaxed mb-4" style={{ color: 'var(--muted)' }}>{scheme.description}</p>
               </div>
 
-              <p className="text-slate-400 text-sm leading-relaxed mb-4">{scheme.description}</p>
-
-              <div className="flex items-center justify-between">
-                <div className="bg-emerald-500/10 px-3 py-1.5 rounded-lg">
-                  <p className="text-xs font-bold text-emerald-400">{scheme.benefit_amount}</p>
+              <div className="flex items-center justify-between pt-4 border-t border-[var(--line)] mt-2">
+                <div className="badge badge-emerald py-1 px-3 text-xs">
+                  {scheme.benefit_amount}
                 </div>
                 {scheme.application_url && (
-                  <a href={scheme.application_url} target="_blank" rel="noopener noreferrer" className="text-sm text-slate-400 hover:text-emerald-400 transition-colors flex items-center gap-1">
-                    Apply <ExternalLink className="w-3 h-3" />
+                  <a href={scheme.application_url} target="_blank" rel="noopener noreferrer" className="text-link text-xs">
+                    Apply <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
               </div>
@@ -103,3 +138,4 @@ export default function SchemesPage() {
     </div>
   )
 }
+

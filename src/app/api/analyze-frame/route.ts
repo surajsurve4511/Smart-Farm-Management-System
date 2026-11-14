@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenAI } from '@google/genai'
+import { getCurrentUser } from '@/lib/auth'
+import { consumeImageBudget } from '@/lib/rate-limit'
+import { ImageRequestError, readImageRequest } from '@/lib/image-request'
 
 export async function POST(request: NextRequest) {
   try {
-    const { image } = await request.json()
-    if (!image) return NextResponse.json({ error: 'No image provided' }, { status: 400 })
+    const user = await getCurrentUser()
+    if (!user) return NextResponse.json({ error: 'Sign in to analyze an image' }, { status: 401 })
+    if (!consumeImageBudget(user.id)) return NextResponse.json({ error: 'Please wait before analyzing another image' }, { status: 429, headers: { 'Retry-After': '60' } })
+    const image = await readImageRequest(request)
 
     const apiKey = process.env.GEMINI_API_KEY
-    if (!apiKey) return NextResponse.json({ error: 'GEMINI_API_KEY missing' }, { status: 500 })
+    if (!apiKey) return NextResponse.json({ error: 'Image analysis is temporarily unavailable' }, { status: 503 })
 
     const ai = new GoogleGenAI({ apiKey })
 
@@ -33,7 +38,8 @@ export async function POST(request: NextRequest) {
     })
 
     return NextResponse.json({ analysis: response.text || 'Unable to analyze frame.' })
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (error) {
+    if (error instanceof ImageRequestError) return NextResponse.json({ error: error.message }, { status: error.status })
+    return NextResponse.json({ error: 'Image analysis failed. Please try again.' }, { status: 500 })
   }
 }

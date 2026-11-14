@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Microscope, Target, Activity, Zap, Dna, ShieldAlert, CheckCircle2, ChevronRight } from 'lucide-react'
+import { Microscope, Target, Activity, Zap, Dna, ShieldAlert } from 'lucide-react'
 
 const NANO_DEPLOYMENTS = [
   {
@@ -42,131 +42,133 @@ export default function NanoManagementPage() {
   return (
     <div className="space-y-8 animate-fade-in-up">
       <header>
-        <h1 className="text-4xl font-black tracking-tighter text-white flex items-center gap-4">
-          <Microscope className="w-10 h-10 text-fuchsia-400" />
-          Nano-Management
-        </h1>
-        <p className="text-slate-400 mt-2 text-lg font-light">
+        <p className="eyebrow">TARGETED NANO-CARRIERS &amp; PAYLOADS</p>
+        <h1>Nano-Management<span className="purple-text">.</span></h1>
+        <p style={{ maxWidth: 660, lineHeight: 1.8, fontSize: 13, color: 'var(--muted)' }}>
           Monitor cellular-level payload delivery and smart nanocarrier absorption rates via hyperspectral drone integration.
         </p>
       </header>
 
       {/* Top Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 relative overflow-hidden group">
-          <div className="absolute -top-10 -right-10 w-32 h-32 bg-fuchsia-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-fuchsia-500/20 transition-all" />
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Global Absorption Rate</h3>
-          <p className="text-4xl font-black text-fuchsia-400 font-mono">93.9%</p>
-          <p className="text-xs text-slate-400 mt-2">+2.4% vs traditional methods</p>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="stat-card tone-lilac">
+          <div className="stat-top">
+            <span>Global Absorption Rate</span>
+            <Activity size={18} />
+          </div>
+          <strong>93.9%</strong>
+          <div className="stat-bottom">
+            <span>+2.4% vs traditional methods</span>
+          </div>
         </div>
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 relative overflow-hidden group">
-          <div className="absolute -top-10 -right-10 w-32 h-32 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-cyan-500/20 transition-all" />
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Active Nanocarriers</h3>
-          <p className="text-4xl font-black text-cyan-400 font-mono">2.4<span className="text-xl">B</span></p>
-          <p className="text-xs text-slate-400 mt-2">Currently deployed across 3 plots</p>
+        <div className="stat-card tone-mint">
+          <div className="stat-top">
+            <span>Active Nanocarriers</span>
+            <Zap size={18} />
+          </div>
+          <strong>2.4B</strong>
+          <div className="stat-bottom">
+            <span>Currently deployed across 3 plots</span>
+          </div>
         </div>
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 relative overflow-hidden group">
-          <div className="absolute -top-10 -right-10 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-emerald-500/20 transition-all" />
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Cellular Toxicity Alert</h3>
-          <p className="text-4xl font-black text-emerald-400 font-mono">0.0%</p>
-          <p className="text-xs text-slate-400 mt-2">Zero crop damage detected</p>
+        <div className="stat-card tone-peach">
+          <div className="stat-top">
+            <span>Cellular Toxicity Alert</span>
+            <ShieldAlert size={18} />
+          </div>
+          <strong>0.0%</strong>
+          <div className="stat-bottom">
+            <span>Zero crop damage detected</span>
+          </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Payload List */}
         <div className="lg:col-span-4 space-y-4">
-          <h3 className="font-bold text-white mb-4 flex items-center gap-2">
-            <Target className="w-5 h-5 text-fuchsia-400" />
+          <h3 className="font-bold mb-4 flex items-center gap-2">
+            <Target className="w-5 h-5 text-purple-500" />
             Active Deployments
           </h3>
           {NANO_DEPLOYMENTS.map(deploy => (
             <button
               key={deploy.id}
               onClick={() => setSelectedPayload(deploy)}
-              className={`w-full text-left p-5 rounded-2xl border transition-all ${
+              className={`w-full text-left p-5 rounded-2xl border transition-all cursor-pointer ${
                 selectedPayload.id === deploy.id 
-                  ? 'bg-fuchsia-500/10 border-fuchsia-500/50 shadow-[0_0_20px_rgba(217,70,239,0.15)]' 
-                  : 'bg-white/[0.02] border-white/[0.05] hover:bg-white/[0.05]'
+                  ? 'farm-card ring-2 ring-[var(--purple)] border-[var(--purple)]' 
+                  : 'farm-card hover:border-[var(--color-border-hover)]'
               }`}
             >
               <div className="flex justify-between items-start mb-2">
-                <span className="text-xs font-mono font-bold text-slate-400">{deploy.id}</span>
-                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md ${
-                  deploy.status === 'active' ? 'bg-emerald-500/20 text-emerald-400' :
-                  deploy.status === 'monitoring' ? 'bg-blue-500/20 text-blue-400' :
-                  'bg-slate-500/20 text-slate-400'
+                <span className="text-xs font-mono font-bold" style={{ color: 'var(--muted)' }}>{deploy.id}</span>
+                <span className={`badge ${
+                  deploy.status === 'active' ? 'badge-emerald' :
+                  deploy.status === 'monitoring' ? 'badge-blue' :
+                  'badge-amber'
                 }`}>
                   {deploy.status}
                 </span>
               </div>
-              <h4 className="font-bold text-white text-sm">{deploy.type}</h4>
-              <p className="text-xs text-slate-500 mt-1">Plot: {deploy.plot}</p>
+              <h4 className="font-bold text-sm">{deploy.type}</h4>
+              <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>Plot: {deploy.plot}</p>
             </button>
           ))}
         </div>
 
         {/* Payload Detail & Hyperspectral View */}
         <div className="lg:col-span-8">
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-8 shadow-2xl h-full flex flex-col">
+          <div className="panel p-6 sm:p-8 h-full flex flex-col">
             
-            <div className="flex justify-between items-start mb-8">
+            <div className="flex flex-wrap justify-between items-start gap-4 mb-8 pb-4 border-b border-[var(--line)]">
               <div>
-                <h2 className="text-2xl font-black text-white">{selectedPayload.type}</h2>
-                <p className="text-slate-400 mt-1 flex items-center gap-2">
-                  <span className="font-mono text-fuchsia-400">{selectedPayload.id}</span>
+                <h2 className="text-2xl font-bold">{selectedPayload.type}</h2>
+                <p className="text-xs mt-1.5 flex items-center gap-2" style={{ color: 'var(--muted)' }}>
+                  <span className="font-mono text-purple-600 dark:text-purple-400 font-semibold">{selectedPayload.id}</span>
                   <span>•</span>
                   <span>Target: {selectedPayload.target}</span>
+                  <span>•</span>
+                  <span>Active: {selectedPayload.timeActive}</span>
                 </p>
               </div>
-              <button className="btn-primary bg-fuchsia-600 hover:bg-fuchsia-500 text-white border-none shadow-[0_0_15px_rgba(217,70,239,0.3)]">
+              <button className="btn-primary">
                 Modify Payload
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-6 mb-8">
-              <div className="bg-black/40 border border-white/5 rounded-2xl p-5">
-                <div className="flex items-center gap-3 mb-2">
-                  <Zap className="w-5 h-5 text-emerald-400" />
-                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest">Cellular Absorption</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
+              <div className="farm-inset p-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Zap className="w-4 h-4 text-emerald-500" />
+                  <h4 className="eyebrow">Cellular Absorption</h4>
                 </div>
-                <p className="text-3xl font-bold text-white font-mono">{selectedPayload.absorptionRate}%</p>
-                <div className="w-full bg-white/5 h-2 rounded-full mt-3 overflow-hidden">
-                  <div className="bg-gradient-to-r from-emerald-600 to-emerald-400 h-full transition-all" style={{ width: `${selectedPayload.absorptionRate}%` }} />
+                <p className="text-3xl font-bold font-mono">{selectedPayload.absorptionRate}%</p>
+                <div className="w-full bg-[var(--line)] h-2 rounded-full mt-3 overflow-hidden">
+                  <div className="bg-emerald-500 h-full transition-all" style={{ width: `${selectedPayload.absorptionRate}%` }} />
                 </div>
               </div>
 
-              <div className="bg-black/40 border border-white/5 rounded-2xl p-5">
-                <div className="flex items-center gap-3 mb-2">
-                  <Dna className="w-5 h-5 text-blue-400" />
-                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest">Plant Integrity</h4>
+              <div className="farm-inset p-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Dna className="w-4 h-4 text-sky-500" />
+                  <h4 className="eyebrow">Plant Integrity</h4>
                 </div>
-                <p className="text-3xl font-bold text-white font-mono">{selectedPayload.cellularIntegrity}%</p>
-                <div className="w-full bg-white/5 h-2 rounded-full mt-3 overflow-hidden">
-                  <div className="bg-gradient-to-r from-blue-600 to-blue-400 h-full transition-all" style={{ width: `${selectedPayload.cellularIntegrity}%` }} />
+                <p className="text-3xl font-bold font-mono">{selectedPayload.cellularIntegrity}%</p>
+                <div className="w-full bg-[var(--line)] h-2 rounded-full mt-3 overflow-hidden">
+                  <div className="bg-sky-500 h-full transition-all" style={{ width: `${selectedPayload.cellularIntegrity}%` }} />
                 </div>
               </div>
             </div>
 
-            {/* Simulated Hyperspectral Visualization */}
-            <div className="flex-1 min-h-[250px] bg-black/60 border border-white/10 rounded-2xl relative overflow-hidden flex flex-col">
-              <div className="absolute top-4 left-4 z-10 bg-black/80 backdrop-blur-md border border-white/10 rounded-lg px-3 py-2 flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                <span className="text-xs font-bold text-slate-300 uppercase tracking-widest">Hyperspectral Drone Feed</span>
+            {/* Hyperspectral Visualization Panel */}
+            <div className="flex-1 min-h-[220px] farm-inset p-6 rounded-2xl relative overflow-hidden flex flex-col items-center justify-center text-center">
+              <div className="w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-950/40 text-purple-600 dark:text-purple-300 flex items-center justify-center mb-3">
+                <Microscope className="w-6 h-6 animate-pulse" />
               </div>
-              
-              {/* Fake visualizer background */}
-              <div className="absolute inset-0 opacity-40">
-                <div className="absolute inset-0 bg-[linear-gradient(45deg,rgba(217,70,239,0.1)_25%,transparent_25%,transparent_50%,rgba(217,70,239,0.1)_50%,rgba(217,70,239,0.1)_75%,transparent_75%,transparent)] bg-[size:20px_20px]" />
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-fuchsia-500/20 blur-3xl rounded-full" />
-              </div>
-
-              <div className="flex-1 flex items-center justify-center relative z-10">
-                <div className="text-center">
-                  <Activity className="w-16 h-16 text-fuchsia-400/50 mx-auto mb-4 animate-pulse" />
-                  <p className="text-sm font-mono text-fuchsia-300/70">SCANNING CELLULAR MATRIX...</p>
-                </div>
-              </div>
+              <h4 className="text-sm font-bold">Hyperspectral Drone Feed Active</h4>
+              <p className="text-xs max-w-sm mt-1" style={{ color: 'var(--muted)' }}>
+                Scanning cellular matrix for {selectedPayload.target} in {selectedPayload.plot}. Spectrum integrity nominal.
+              </p>
             </div>
 
           </div>
@@ -175,3 +177,4 @@ export default function NanoManagementPage() {
     </div>
   )
 }
+

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Hexagon, Play, Loader2, ThermometerSun, TestTube2, BugOff, CloudRain, Activity, Layers, ArrowRight } from 'lucide-react'
+import { Hexagon, Play, Loader2, ThermometerSun, TestTube2, BugOff, CloudRain, Activity, Layers } from 'lucide-react'
 import { runDigitalTwinSimulation, SimulationParams, SimulationResult } from '@/lib/simulation/physics-engine'
 
 export default function DigitalTwinPage() {
@@ -37,7 +37,7 @@ export default function DigitalTwinPage() {
       case 'drought': return <ThermometerSun className="w-5 h-5 text-amber-500" />
       case 'nano_fertilizer': return <TestTube2 className="w-5 h-5 text-purple-500" />
       case 'pest_infestation': return <BugOff className="w-5 h-5 text-red-500" />
-      case 'optimal_weather': return <CloudRain className="w-5 h-5 text-cyan-500" />
+      case 'optimal_weather': return <CloudRain className="w-5 h-5 text-sky-500" />
       default: return <Activity className="w-5 h-5 text-emerald-500" />
     }
   }
@@ -45,27 +45,25 @@ export default function DigitalTwinPage() {
   return (
     <div className="space-y-8 animate-fade-in-up">
       <header>
-        <h1 className="text-4xl font-black tracking-tighter text-white flex items-center gap-4">
-          <Hexagon className="w-10 h-10 text-cyan-400" />
-          Digital Twin Engine
-        </h1>
-        <p className="text-slate-400 mt-2 text-lg font-light">
-          Run "what-if" hyper-realistic physics simulations before applying treatments in the real world.
+        <p className="eyebrow">PHYSICS SIMULATION &amp; MODELING</p>
+        <h1>Digital Twin Engine<span className="purple-text">.</span></h1>
+        <p style={{ maxWidth: 660, lineHeight: 1.8, fontSize: 13, color: 'var(--muted)' }}>
+          Run &ldquo;what-if&rdquo; physics simulations before applying treatments in the field to predict crop vigor and soil moisture.
         </p>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Sidebar Configuration */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 shadow-2xl">
-            <h3 className="font-bold text-white mb-6 flex items-center gap-2">
-              <Layers className="w-5 h-5 text-slate-400" />
+          <div className="panel p-6">
+            <h3 className="font-bold mb-6 flex items-center gap-2">
+              <Layers className="w-5 h-5 text-purple-500" />
               Simulation Parameters
             </h3>
 
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-cyan-500 uppercase tracking-widest mb-2 block">Scenario</label>
+                <label className="eyebrow mb-2 block">Scenario</label>
                 <select 
                   className="input-farm select-farm"
                   value={params.scenario}
@@ -80,26 +78,26 @@ export default function DigitalTwinPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 block">Days</label>
+                  <label className="eyebrow mb-2 block">Days</label>
                   <input type="number" className="input-farm" value={params.daysToSimulate} onChange={e => setParams(p => ({ ...p, daysToSimulate: parseInt(e.target.value) || 14 }))} />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 block">Start Moisture %</label>
+                  <label className="eyebrow mb-2 block">Start Moisture %</label>
                   <input type="number" className="input-farm" value={params.currentSoilMoisture} onChange={e => setParams(p => ({ ...p, currentSoilMoisture: parseInt(e.target.value) || 45 }))} />
                 </div>
               </div>
 
               {params.scenario === 'nano_fertilizer' && (
                 <div>
-                  <label className="text-xs font-bold text-purple-500 uppercase tracking-widest mb-2 block">Nano Payload Type</label>
-                  <input type="text" className="input-farm border-purple-500/30 focus:border-purple-500 focus:ring-purple-500/20" value={params.nanoFertilizerType} onChange={e => setParams(p => ({ ...p, nanoFertilizerType: e.target.value }))} />
+                  <label className="eyebrow mb-2 block">Nano Payload Type</label>
+                  <input type="text" className="input-farm" value={params.nanoFertilizerType} onChange={e => setParams(p => ({ ...p, nanoFertilizerType: e.target.value }))} />
                 </div>
               )}
 
               <button 
                 onClick={handleSimulate}
                 disabled={loading}
-                className="w-full mt-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-[0_0_20px_rgba(6,182,212,0.3)] flex items-center justify-center gap-2 disabled:opacity-50"
+                className="btn-primary w-full mt-4"
               >
                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Play className="w-5 h-5 fill-current" />}
                 {loading ? 'Simulating Matrix...' : 'Run Simulation'}
@@ -110,94 +108,90 @@ export default function DigitalTwinPage() {
 
         {/* Main Display */}
         <div className="lg:col-span-8">
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-8 shadow-2xl h-full flex flex-col relative overflow-hidden">
-            
-            {/* Background cyber grid effect */}
-            <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_70%)] pointer-events-none" />
-
+          <div className="panel p-6 sm:p-8 h-full flex flex-col relative overflow-hidden">
             {results.length === 0 && !loading && (
-              <div className="flex-1 flex flex-col items-center justify-center text-center z-10 relative">
-                <div className="w-24 h-24 rounded-full bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mb-6 shadow-[0_0_40px_rgba(6,182,212,0.2)]">
-                  <Hexagon className="w-12 h-12 text-cyan-400" />
+              <div className="workspace-empty flex-1 justify-center py-16">
+                <div className="w-16 h-16 rounded-2xl bg-purple-100 dark:bg-purple-950/40 text-purple-600 dark:text-purple-300 flex items-center justify-center mb-4">
+                  <Hexagon className="w-8 h-8" />
                 </div>
-                <h2 className="text-2xl font-bold text-white mb-2">Digital Twin Standby</h2>
-                <p className="text-slate-400 max-w-md">Configure parameters and execute a simulation to predict the physical state of your farm in the future.</p>
+                <h2 className="text-xl font-bold">Digital Twin Standby</h2>
+                <p className="max-w-md">Configure parameters on the left and execute a simulation to predict the physical state of your farm.</p>
               </div>
             )}
 
             {loading && (
-              <div className="flex-1 flex flex-col items-center justify-center z-10 relative">
-                <Loader2 className="w-12 h-12 text-cyan-400 animate-spin mb-4" />
-                <p className="text-cyan-400 font-mono tracking-widest text-sm uppercase">Calculating Physics Matrices...</p>
+              <div className="flex-1 flex flex-col items-center justify-center py-20">
+                <Loader2 className="w-10 h-10 text-purple-600 animate-spin mb-4" />
+                <p className="eyebrow text-center">Calculating Physics Matrices...</p>
               </div>
             )}
 
             {results.length > 0 && !loading && (
-              <div className="flex-1 flex flex-col z-10 relative h-full">
-                <div className="flex items-center justify-between mb-8">
+              <div className="flex-1 flex flex-col h-full">
+                <div className="flex items-center justify-between mb-8 pb-4 border-b border-[var(--line)]">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-white/5 rounded-lg border border-white/10">
+                    <div className="p-2.5 farm-inset rounded-xl">
                       {getScenarioIcon(params.scenario)}
                     </div>
                     <div>
-                      <h2 className="text-xl font-bold text-white uppercase tracking-wider">{params.scenario.replace('_', ' ')} Forecast</h2>
-                      <p className="text-slate-400 text-sm">3D Physics Engine prediction over {params.daysToSimulate} days.</p>
+                      <h2 className="text-lg font-bold capitalize">{params.scenario.replace('_', ' ')} Forecast</h2>
+                      <p className="text-xs" style={{ color: 'var(--muted)' }}>3D Physics Engine prediction over {params.daysToSimulate} days</p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">End State Health</p>
-                    <p className={`text-3xl font-black font-mono ${results[results.length-1].healthScore < 50 ? 'text-red-400' : 'text-emerald-400'}`}>
+                    <p className="eyebrow">End State Health</p>
+                    <p className={`text-3xl font-black font-mono ${results[results.length-1].healthScore < 50 ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                       {results[results.length-1].healthScore}%
                     </p>
                   </div>
                 </div>
 
                 {/* Graph Visualization */}
-                <div className="relative h-64 border-b border-l border-white/[0.1] mb-8 flex items-end px-2 pt-4">
-                  {results.map((r, i) => (
+                <div className="relative h-64 border-b border-l border-[var(--line)] mb-8 flex items-end px-2 pt-4">
+                  {results.map((r) => (
                     <div key={r.day} className="flex-1 flex flex-col items-center group relative h-full justify-end">
                       {/* Health Bar */}
                       <div 
-                        className={`w-full max-w-[1rem] rounded-t-sm transition-all duration-500 ${r.healthScore < 50 ? 'bg-red-500/50 hover:bg-red-400' : 'bg-emerald-500/50 hover:bg-emerald-400'}`}
+                        className={`w-full max-w-[1rem] rounded-t-sm transition-all duration-300 ${r.healthScore < 50 ? 'bg-red-500/60 hover:bg-red-500' : 'bg-emerald-500/60 hover:bg-emerald-500'}`}
                         style={{ height: `${r.healthScore}%` }}
                       />
                       
                       {/* Moisture Indicator Dot */}
                       <div 
-                        className="absolute w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,0.8)]"
+                        className="absolute w-2 h-2 rounded-full bg-sky-500 shadow-sm"
                         style={{ bottom: `${r.soilMoisture}%`, left: '50%', transform: 'translateX(-50%)' }}
                       />
 
                       {/* Tooltip */}
-                      <div className="opacity-0 group-hover:opacity-100 absolute bottom-full mb-2 bg-black/80 backdrop-blur-md border border-white/10 rounded-lg p-3 text-xs w-48 z-20 pointer-events-none transition-opacity">
-                        <p className="font-bold text-white mb-1">Day {r.day}</p>
-                        <p className="text-emerald-400 flex justify-between">Health: <span>{r.healthScore}%</span></p>
-                        <p className="text-blue-400 flex justify-between">Moisture: <span>{r.soilMoisture}%</span></p>
-                        <p className="text-purple-400 flex justify-between">Biomass: <span>{r.biomassIndex}</span></p>
+                      <div className="opacity-0 group-hover:opacity-100 absolute bottom-full mb-2 farm-card p-3 text-xs w-48 z-20 pointer-events-none transition-opacity shadow-lg">
+                        <p className="font-bold mb-1">Day {r.day}</p>
+                        <p className="text-emerald-600 dark:text-emerald-400 flex justify-between">Health: <span>{r.healthScore}%</span></p>
+                        <p className="text-sky-600 dark:text-sky-400 flex justify-between">Moisture: <span>{r.soilMoisture}%</span></p>
+                        <p className="text-purple-600 dark:text-purple-400 flex justify-between">Biomass: <span>{r.biomassIndex}</span></p>
                       </div>
 
                       {/* X-Axis Label */}
-                      <p className="text-[10px] text-slate-500 mt-2 font-mono">D{r.day}</p>
+                      <p className="text-[10px] mt-2 font-mono" style={{ color: 'var(--muted)' }}>D{r.day}</p>
                     </div>
                   ))}
                   
                   {/* Y-Axis Labels */}
-                  <div className="absolute top-0 -left-8 text-[10px] text-slate-500 font-mono">100</div>
-                  <div className="absolute top-1/2 -translate-y-1/2 -left-8 text-[10px] text-slate-500 font-mono">50</div>
-                  <div className="absolute bottom-0 -left-8 text-[10px] text-slate-500 font-mono">0</div>
+                  <div className="absolute top-0 -left-8 text-[10px] font-mono" style={{ color: 'var(--muted)' }}>100</div>
+                  <div className="absolute top-1/2 -translate-y-1/2 -left-8 text-[10px] font-mono" style={{ color: 'var(--muted)' }}>50</div>
+                  <div className="absolute bottom-0 -left-8 text-[10px] font-mono" style={{ color: 'var(--muted)' }}>0</div>
                 </div>
 
                 {/* Event Log */}
-                <div className="bg-black/40 border border-white/5 rounded-2xl p-6 flex-1 overflow-y-auto">
-                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4">Simulation Event Log</h4>
+                <div className="farm-inset p-5 flex-1 overflow-y-auto max-h-60">
+                  <h4 className="eyebrow mb-3">Simulation Event Log</h4>
                   <div className="space-y-3">
                     {results.flatMap(r => r.events.map((e, i) => ({ day: r.day, text: e, id: `${r.day}-${i}` }))).length === 0 ? (
-                      <p className="text-slate-500 text-sm">No significant physical deviations detected during simulation timeline.</p>
+                      <p className="text-sm" style={{ color: 'var(--muted)' }}>No significant physical deviations detected during simulation timeline.</p>
                     ) : (
                       results.flatMap(r => r.events.map((e, i) => ({ day: r.day, text: e, id: `${r.day}-${i}` }))).map(event => (
                         <div key={event.id} className="flex gap-4 items-start">
-                          <span className="text-cyan-500 font-mono text-xs py-0.5">DAY_{String(event.day).padStart(2, '0')}</span>
-                          <span className="text-slate-300 text-sm">{event.text}</span>
+                          <span className="text-purple-600 dark:text-purple-400 font-mono text-xs font-semibold py-0.5">DAY_{String(event.day).padStart(2, '0')}</span>
+                          <span className="text-sm">{event.text}</span>
                         </div>
                       ))
                     )}

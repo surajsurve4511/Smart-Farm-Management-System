@@ -1,21 +1,25 @@
 'use client'
 
 import { useState, useEffect, useTransition } from 'react'
-import { Settings, User, MapPinned, Bell, Wifi, Save, Loader2, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react'
+import { Settings, User, MapPinned, Bell, Wifi, Save, Loader2, CheckCircle, AlertCircle, RefreshCw, SlidersHorizontal, Check } from 'lucide-react'
 import { INDIAN_STATES } from '@/lib/constants'
-import { getProfile, updateProfile, getApiStatus, getFarmsForSettings } from './actions'
+import { getProfile, updateProfile, getApiStatus, getFarmsForSettings, getPersonaSettings, updatePersonaSettings } from './actions'
+import { ALL_MODULES, PERSONA_DEFINITIONS, DEFAULT_PERSONA_MODULES, type OperationalPersona } from '@/lib/navigation'
 import Link from 'next/link'
 
-type Tab = 'profile' | 'farms' | 'notifications' | 'api'
+type Tab = 'profile' | 'farms' | 'modules' | 'notifications' | 'api'
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>('profile')
   const [profile, setProfile] = useState<any>(null)
   const [farms, setFarms] = useState<any[]>([])
   const [apiStatus, setApiStatus] = useState<any[]>([])
+  const [activePersona, setActivePersona] = useState<OperationalPersona>('broadacre_crops')
+  const [enabledModules, setEnabledModules] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [modulesSaved, setModulesSaved] = useState(false)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
 
@@ -36,14 +40,23 @@ export default function SettingsPage() {
   async function loadData() {
     setLoading(true)
     try {
-      const [profileData, farmsData, statusData] = await Promise.all([
+      const [profileData, farmsData, statusData, personaData] = await Promise.all([
         getProfile(),
         getFarmsForSettings(),
         getApiStatus(),
+        getPersonaSettings().catch(() => null),
       ])
       setProfile(profileData)
       setFarms(farmsData)
       setApiStatus(statusData)
+      if (personaData) {
+        if (personaData.activePersona) setActivePersona(personaData.activePersona)
+        if (personaData.enabledModules) {
+          setEnabledModules(personaData.enabledModules)
+        } else if (personaData.activePersona) {
+          setEnabledModules(DEFAULT_PERSONA_MODULES[personaData.activePersona as OperationalPersona] || [])
+        }
+      }
       if (profileData) {
         setForm({
           full_name: profileData.full_name || '',
@@ -85,6 +98,23 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleSaveModules() {
+    setSaving(true)
+    setModulesSaved(false)
+    try {
+      await updatePersonaSettings({
+        persona: activePersona,
+        enabledModules,
+      })
+      setModulesSaved(true)
+      setTimeout(() => setModulesSaved(false), 3000)
+    } catch (err: any) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function refreshApiStatus() {
     startTransition(async () => {
       const data = await getApiStatus()
@@ -95,6 +125,7 @@ export default function SettingsPage() {
   const TABS = [
     { key: 'profile' as Tab, label: 'Profile', icon: User },
     { key: 'farms' as Tab, label: 'Farm Details', icon: MapPinned },
+    { key: 'modules' as Tab, label: 'Active Toolset', icon: SlidersHorizontal },
     { key: 'notifications' as Tab, label: 'Notifications', icon: Bell },
     { key: 'api' as Tab, label: 'API Status', icon: Wifi },
   ]
@@ -118,7 +149,7 @@ export default function SettingsPage() {
       </header>
 
       {/* Tabs */}
-      <div className="flex gap-2 bg-white/[0.03] p-1.5 rounded-2xl border border-white/[0.08] w-fit">
+      <div className="flex flex-wrap gap-2 bg-white/[0.03] p-1.5 rounded-2xl border border-white/[0.08] w-fit max-w-full">
         {TABS.map(t => {
           const Icon = t.icon
           return (
@@ -235,6 +266,125 @@ export default function SettingsPage() {
           </div>
         )}
 
+        {/* Active Toolset / Persona Tab */}
+        {tab === 'modules' && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-xl font-bold text-white mb-1">Active Toolset & Operational Persona</h2>
+              <p className="text-sm text-slate-400">
+                Switch your operational scale to automatically reconfigure your workspace, or customize which tools appear in your navigation.
+              </p>
+            </div>
+
+            {/* Persona Switcher */}
+            <div className="bg-white/[0.03] border border-white/[0.08] p-5 rounded-2xl space-y-4">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Operational Persona
+              </label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(Object.keys(PERSONA_DEFINITIONS) as OperationalPersona[]).map(key => {
+                  const def = PERSONA_DEFINITIONS[key]
+                  const isSelected = activePersona === key
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setActivePersona(key)
+                        setEnabledModules(DEFAULT_PERSONA_MODULES[key] || [])
+                      }}
+                      className={`text-left p-3.5 rounded-xl border transition-all ${
+                        isSelected
+                          ? 'bg-emerald-500/20 border-emerald-500/50 text-white'
+                          : 'bg-white/[0.02] border-white/[0.06] text-slate-400 hover:text-white hover:bg-white/[0.04]'
+                      }`}
+                    >
+                      <div className="font-semibold text-sm">{def.title}</div>
+                      <div className="text-xs text-slate-400 mt-0.5">{def.scale}</div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Tool Toggles */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  Tool Visibility ({enabledModules.length} Active)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setEnabledModules(DEFAULT_PERSONA_MODULES[activePersona] || [])}
+                  className="text-xs text-emerald-400 hover:underline"
+                >
+                  Reset to persona defaults
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {ALL_MODULES.map(mod => {
+                  const isEnabled = enabledModules.includes(mod.id)
+                  return (
+                    <label
+                      key={mod.id}
+                      className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${
+                        isEnabled
+                          ? 'bg-white/[0.04] border-emerald-500/40 text-white'
+                          : 'bg-white/[0.01] border-white/[0.04] text-slate-500 opacity-60'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isEnabled}
+                        onChange={e => {
+                          if (e.target.checked) {
+                            setEnabledModules([...enabledModules, mod.id])
+                          } else {
+                            setEnabledModules(enabledModules.filter(id => id !== mod.id))
+                          }
+                        }}
+                        className="mt-0.5 rounded border-white/20 text-emerald-500 focus:ring-emerald-500 bg-slate-900"
+                      />
+                      <div>
+                        <div className="text-sm font-medium">{mod.label}</div>
+                        <div className="text-xs text-slate-400 mt-0.5 leading-snug">{mod.description}</div>
+                      </div>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Save Button */}
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleSaveModules}
+                disabled={saving}
+                className="btn-primary"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Saving changes…
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    Save Toolset Preferences
+                  </>
+                )}
+              </button>
+              {modulesSaved && (
+                <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
+                  <CheckCircle className="w-4 h-4" /> Saved! Your sidebar has been updated.
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Notifications Tab */}
         {tab === 'notifications' && (
           <div>
@@ -247,7 +397,7 @@ export default function SettingsPage() {
                 { label: 'Scheme Deadlines', desc: 'Reminders before government scheme deadlines' },
                 { label: 'Pest & Disease Alerts', desc: 'AI-detected threats in your daily logs' },
               ].map((n, i) => (
-                <div key={i} className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
+                <div key={i} className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
                   <div>
                     <p className="text-white font-medium">{n.label}</p>
                     <p className="text-slate-500 text-xs mt-0.5">{n.desc}</p>
@@ -274,7 +424,7 @@ export default function SettingsPage() {
             </div>
             <div className="space-y-3">
               {apiStatus.map((svc, i) => (
-                <div key={i} className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
+                <div key={i} className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
                   <div className="flex items-center gap-3">
                     <div className={`w-3 h-3 rounded-full ${svc.status === 'connected' ? 'bg-emerald-400' : 'bg-red-400'}`} />
                     <span className="text-white font-medium">{svc.name}</span>

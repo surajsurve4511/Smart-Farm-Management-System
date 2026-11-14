@@ -1,68 +1,75 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
-import { embedText } from '@/lib/gemini'
+import { query, toSqlVector } from '@/lib/db'
+import { getCurrentUser } from '@/lib/auth'
+import { embedTextWithFallback } from '@/lib/embeddings'
 import { GoogleGenAI } from '@google/genai'
 import type { VectorSearchResult } from '@/lib/types'
 import { revalidatePath } from 'next/cache'
+import { requireChatOwner } from '@/lib/ownership'
+import { chatQuestionSchema, wrapUntrustedContext, sanitizeUntrustedContent, DEFENSIVE_RAG_INSTRUCTION } from '@/lib/validation'
 
 export async function getChatSessions() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (!user) throw new Error('Not authenticated')
 
-  const { data } = await supabase
-    .from('chat_sessions')
-    .select('*')
-    .eq('farmer_id', user.id)
-    .order('created_at', { ascending: false })
+  const res = await query(
+    'SELECT * FROM public.chat_sessions WHERE farmer_id = $1 ORDER BY created_at DESC',
+    [user.id]
+  )
 
-  return data || []
+  return res.rows || []
 }
 
 export async function createChatSession(title?: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (!user) throw new Error('Not authenticated')
 
-  const { data, error } = await supabase.from('chat_sessions').insert({
-    farmer_id: user.id,
-    title: title || `Chat ${new Date().toLocaleDateString('en-IN')}`,
-  }).select().single()
+  const sessionTitle = title || `Chat ${new Date().toLocaleDateString('en-IN')}`
+  const res = await query(
+    `INSERT INTO public.chat_sessions (farmer_id, title)
+     VALUES ($1, $2)
+     RETURNING *`,
+    [user.id, sessionTitle]
+  )
 
-  if (error) throw new Error('Failed to create session: ' + error.message)
-  return data
+  return res.rows[0]
 }
 
 export async function getChatMessages(sessionId: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (!user) throw new Error('Not authenticated')
 
-  const { data } = await supabase
-    .from('chat_messages')
-    .select('*')
-    .eq('session_id', sessionId)
-    .order('created_at', { ascending: true })
+  await requireChatOwner(sessionId, user.id)
+  const res = await query(
+    `SELECT m.* FROM public.chat_messages m JOIN public.chat_sessions s ON s.id = m.session_id
+     WHERE m.session_id = $1 AND s.farmer_id = $2 ORDER BY m.created_at ASC`,
+    [sessionId, user.id]
+  )
 
-  return data || []
+  return res.rows || []
 }
 
 export async function deleteChatSession(sessionId: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (!user) throw new Error('Not authenticated')
 
-  await supabase.from('chat_messages').delete().eq('session_id', sessionId)
-  await supabase.from('chat_sessions').delete().eq('id', sessionId).eq('farmer_id', user.id)
+  await requireChatOwner(sessionId, user.id)
+  // The foreign key cascades messages only after the owner-scoped session deletion.
+  await query('DELETE FROM public.chat_sessions WHERE id = $1 AND farmer_id = $2', [
+    sessionId,
+    user.id,
+  ])
   revalidatePath('/dashboard/ai-chat')
   return { success: true }
 }
 
 export async function askAgronomist(question: string, sessionId?: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (!user) return { text: 'Please log in first.', sources: [], sessionId: '' }
+
+  question = chatQuestionSchema.parse(question)
+  if (sessionId) await requireChatOwner(sessionId, user.id)
 
   // Auto-create session if none provided
   let activeSessionId = sessionId
@@ -72,32 +79,39 @@ export async function askAgronomist(question: string, sessionId?: string) {
   }
 
   // Save user message
-  await supabase.from('chat_messages').insert({
-    session_id: activeSessionId,
-    role: 'user',
-    content: question,
-  })
+  await query(
+    `INSERT INTO public.chat_messages (session_id, role, content)
+     VALUES ($1, 'user', $2)`,
+    [activeSessionId, question]
+  )
 
   try {
-    const queryEmbedding = await embedText(question)
+    const queryEmbedding = await embedTextWithFallback(question, 'query')
+    const vectorStr = toSqlVector(queryEmbedding.vector)
 
-    const { data: relevantLogs } = await supabase.rpc('match_daily_logs', {
-      query_embedding: queryEmbedding,
-      match_threshold: 0.65,
-      match_count: 5,
-      p_farmer_id: user.id,
-    })
+    // Run local pgvector search function
+    const vectorRes = await query<VectorSearchResult>(
+      `SELECT * FROM match_local_daily_logs($1::vector, $2, $3, $4::uuid, $5)`,
+      [vectorStr, 0.65, 5, user.id, queryEmbedding.modelId]
+    )
 
+    const relevantLogs = vectorRes.rows || []
     let context = ''
     const sources: { plot_name: string; log_date: string; similarity: number }[] = []
-    if (relevantLogs?.length) {
-      context = 'Historical farm logs:\n'
-      relevantLogs.forEach((log: VectorSearchResult) => {
-        context += `- [${log.log_date}] ${log.plot_name}: ${log.notes} | Analysis: ${log.ai_analysis || 'N/A'}\n`
-        sources.push({ plot_name: log.plot_name, log_date: log.log_date, similarity: log.similarity })
-      })
+    if (relevantLogs.length > 0) {
+      const formattedEntries = relevantLogs
+        .map((log: VectorSearchResult) => {
+          const safePlot = sanitizeUntrustedContent(log.plot_name)
+          const safeNotes = sanitizeUntrustedContent(log.notes)
+          const safeAnalysis = sanitizeUntrustedContent(log.ai_analysis || 'N/A')
+          sources.push({ plot_name: log.plot_name, log_date: log.log_date, similarity: log.similarity })
+          return `- [${log.log_date}] ${safePlot}: ${safeNotes} | Analysis: ${safeAnalysis}`
+        })
+        .join('\n')
+
+      context = wrapUntrustedContext(formattedEntries, 'untrusted_farm_context')
     } else {
-      context = 'No historical logs found yet.\n'
+      context = wrapUntrustedContext('No historical logs found yet.', 'untrusted_farm_context')
     }
 
     const apiKey = process.env.GEMINI_API_KEY
@@ -105,15 +119,17 @@ export async function askAgronomist(question: string, sessionId?: string) {
     const ai = new GoogleGenAI({ apiKey })
 
     // Get chat history for context
-    const { data: history } = await supabase
-      .from('chat_messages')
-      .select('role, content')
-      .eq('session_id', activeSessionId)
-      .order('created_at', { ascending: true })
-      .limit(20)
+    const historyRes = await query<{ role: string; content: string }>(
+      `SELECT role, content FROM public.chat_messages
+       WHERE session_id = $1
+       ORDER BY created_at ASC
+       LIMIT 20`,
+      [activeSessionId]
+    )
 
-    const historyContents = (history || []).slice(0, -1).map(m => ({
-      role: m.role === 'assistant' ? 'model' as const : 'user' as const,
+    const history = historyRes.rows || []
+    const historyContents = history.slice(0, -1).map((m: { role: string; content: string }) => ({
+      role: m.role === 'assistant' ? ('model' as const) : ('user' as const),
       parts: [{ text: m.content }],
     }))
 
@@ -135,6 +151,7 @@ Rules:
    or
    [ACTION: {"type": "run_simulation", "scenario": "nano_fertilizer"}]
 4. Keep explanations concise and futuristic.
+${DEFENSIVE_RAG_INSTRUCTION}
 
 Farmer's Context:
 ${context}`,
@@ -144,28 +161,36 @@ ${context}`,
     const responseText = response.text || 'No response generated.'
 
     // Save assistant message
-    await supabase.from('chat_messages').insert({
-      session_id: activeSessionId,
-      role: 'assistant',
-      content: responseText,
-      metadata: { model: 'gemini-2.5-flash', rag_context_used: sources.length > 0, sources },
-    })
+    await query(
+      `INSERT INTO public.chat_messages (session_id, role, content, metadata)
+       VALUES ($1, 'assistant', $2, $3)`,
+      [
+        activeSessionId,
+        responseText,
+        JSON.stringify({
+          model: 'gemini-2.5-flash',
+          rag_context_used: sources.length > 0,
+          sources,
+        }),
+      ]
+    )
 
     // Update session title from first question
     if (!sessionId) {
-      await supabase.from('chat_sessions')
-        .update({ title: question.substring(0, 80) })
-        .eq('id', activeSessionId)
+      await query('UPDATE public.chat_sessions SET title = $1 WHERE id = $2', [
+        question.substring(0, 80),
+        activeSessionId,
+      ])
     }
 
     return { text: responseText, sources, sessionId: activeSessionId }
-  } catch (err: any) {
-    const errorText = 'AI Error: ' + err.message
-    await supabase.from('chat_messages').insert({
-      session_id: activeSessionId,
-      role: 'assistant',
-      content: errorText,
-    })
+  } catch {
+    const errorText = 'The farm assistant is unavailable. Please try again.'
+    await query(
+      `INSERT INTO public.chat_messages (session_id, role, content)
+       VALUES ($1, 'assistant', $2)`,
+      [activeSessionId, errorText]
+    )
     return { text: errorText, sources: [], sessionId: activeSessionId }
   }
 }

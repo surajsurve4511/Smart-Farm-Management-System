@@ -220,6 +220,7 @@ export interface YieldPrediction {
 }
 
 export interface VectorSearchResult {
+  [key: string]: any
   id: string
   plot_name: string
   notes: string
